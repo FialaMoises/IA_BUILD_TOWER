@@ -53,6 +53,12 @@
   }
   .caption p{font-size:13.5px;font-weight:300;line-height:1.62;color:var(--ink-dim)}
   .caption p b{font-weight:500;color:var(--ink)}
+  .tipo{display:flex;justify-content:space-between;gap:18px;font-size:13px;font-weight:300;border-bottom:1px dashed var(--line);padding:7px 2px}
+  .tipo:last-of-type{border-bottom:none}
+  .tipo .tl{color:var(--ink-dim)}
+  .tipo .tv{font-weight:500}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+  .chip{font-size:10.5px;font-weight:300;color:var(--ink-dim);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
   .mapBox{position:relative;margin-top:12px;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
   .mapBox img{display:block;width:100%;height:auto}
   .mapPin{
@@ -199,6 +205,7 @@
     #chapters .lbl{display:none}
     .caption{left:16px;right:16px;bottom:72px;max-width:none;padding:15px 18px}
     .pos-left,.pos-right{left:16px;right:16px;bottom:72px}
+    .pos-left{bottom:170px}  /* pares de caixas empilham no celular em vez de sobrepor */
     .caption h2{font-size:19px}
     .caption p{font-size:12.5px}
     #cap-title{left:50%;right:auto;bottom:auto;width:88vw}
@@ -267,9 +274,23 @@
   <p>A maior tipologia da torre, com <b>três suítes</b> e interiores assinados por Natalia Jacob.</p>
 </section>
 
+<section class="caption pos-right" data-start="0.365" data-end="0.49">
+  <h2>Tipologias</h2>
+  <div class="tipo"><span class="tl">Studios</span><span class="tv">30–45 m²</span></div>
+  <div class="tipo"><span class="tl">Concept com ofurô</span><span class="tv">81–95 m²</span></div>
+  <div class="tipo"><span class="tl">Três suítes</span><span class="tv">102 m²</span></div>
+</section>
+
 <section class="caption pos-right" data-start="0.69" data-end="0.815">
   <h2>O fim de tarde sobre Nazaré</h2>
   <p>Telhados, mangueiras e a <b>baía no horizonte</b> — a vista aberta do rooftop.</p>
+</section>
+
+<section class="caption pos-left" data-start="0.70" data-end="0.82">
+  <h2>Lazer no rooftop</h2>
+  <div class="chips">
+    <span class="chip">Lounge</span><span class="chip">Restaurante</span><span class="chip">Piscinas</span><span class="chip">Beach tennis</span><span class="chip">Fitness · 2 ambientes</span><span class="chip">Sauna</span><span class="chip">Coworking</span><span class="chip">Espaço gourmet</span><span class="chip">Brinquedoteca</span><span class="chip">Pet garden</span>
+  </div>
 </section>
 
 <section class="caption" id="cap-end" data-start="0.87" data-end="1.01">
