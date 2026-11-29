@@ -304,13 +304,27 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){veil.classList
 window.addEventListener('pageshow',function(e){if(e.persisted)veil.classList.remove('on');});
 
 /* ---------- capítulos: sprites de 10 quadros ---------- */
+/* dois conjuntos de quadros, ambos derivados dos masters 2K:
+   f/ 1920 (supersampled — padrao para 1080p e celulares) e
+   f2k/ 2560 nativo para telas com largura efetiva >= 2200px (1440p/4K). */
+var TIER=(window.innerWidth*(window.devicePixelRatio||1))>=2200?'f2k/':'f/';
+var TW=TIER==='f2k/'?2560:1920, TH=TIER==='f2k/'?1440:1080;
+/* fallback: host sem o tier 2K (ex.: demo) troca sozinho para f/ no primeiro 404 */
+function tierFallback(){
+  if(TIER==='f/')return;
+  TIER='f/';TW=1920;TH=1080;
+  CH.forEach(function(c,i){
+    c.dir='f/cap'+(i+1)+'/';c.fw=TW;c.fh=TH;
+    for(var f=0;f<c.frames;f++){if(c.st[f]&&c.st[f]!==2&&c.st[f]!==1)c.st[f]=0;}
+  });
+}
 var CH=[
-  {id:'Chegada',   dir:'f/cap1/', frames:80, fw:1920, fh:1080, t0:0.000, t1:0.170},
-  {id:'Fachada',   dir:'f/cap2/', frames:80, fw:1280, fh:720, t0:0.170, t1:0.335},
-  {id:'Pavimentos',dir:'f/cap3/', frames:60, fw:1920, fh:1080, t0:0.335, t1:0.500},
-  {id:'Living',    dir:'f/cap4/', frames:80, fw:1920, fh:1080, t0:0.500, t1:0.670},
-  {id:'Vista',     dir:'f/cap5/', frames:60, fw:1920, fh:1080, t0:0.670, t1:0.835},
-  {id:'Noite',     dir:'f/cap6/', frames:80, fw:1920, fh:1080, t0:0.835, t1:1.000}
+  {id:'Chegada',   dir:TIER+'cap1/', frames:80, fw:TW, fh:TH, t0:0.000, t1:0.170},
+  {id:'Fachada',   dir:TIER+'cap2/', frames:80, fw:TW, fh:TH, t0:0.170, t1:0.335},
+  {id:'Pavimentos',dir:TIER+'cap3/', frames:60, fw:TW, fh:TH, t0:0.335, t1:0.500},
+  {id:'Living',    dir:TIER+'cap4/', frames:80, fw:TW, fh:TH, t0:0.500, t1:0.670},
+  {id:'Vista',     dir:TIER+'cap5/', frames:60, fw:TW, fh:TH, t0:0.670, t1:0.835},
+  {id:'Noite',     dir:TIER+'cap6/', frames:80, fw:TW, fh:TH, t0:0.835, t1:1.000}
 ];
 /* um arquivo por quadro (~160KB): nenhuma textura gigante na GPU, nenhum
    fatiamento em tempo real. Image.decode() assincrono; a pintura usa apenas
@@ -335,7 +349,12 @@ function startLoad(c,fi){
     if(im.decode){im.decode().then(fin).catch(fin);}
     else fin();
   };
-  im.onerror=function(){c.st[fi]=0;inflight--;pumpLoad();};
+  im.onerror=function(){
+    inflight--;
+    if(TIER!=='f/'){tierFallback();c.st[fi]=0;}
+    else{c.er=c.er||{};c.er[fi]=(c.er[fi]||0)+1;c.st[fi]=c.er[fi]>=2?-1:0;}
+    pumpLoad();
+  };
   im.src=c.dir+'f_'+pad3(fi+1)+'.webp';
 }
 function pumpLoad(){
