@@ -18,7 +18,7 @@
   }
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Sora',system-ui,sans-serif;background:#0e131d;color:var(--ink)}
-  #scroll-space{height:1180vh}
+  #scroll-space{height:1180vh;height:1180svh}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #vignette{
     position:fixed;inset:0;pointer-events:none;
@@ -332,33 +332,36 @@ window.addEventListener('pageshow',function(e){if(e.persisted)veil.classList.rem
 /* ---------- capítulos: sprites de 10 quadros ---------- */
 /* dois conjuntos de quadros, ambos derivados dos masters 2K:
    f/ 1920 (supersampled — padrao para 1080p e celulares) e
-   f2k/ 2560 nativo para telas com largura efetiva >= 2200px (1440p/4K). */
-var TIER=(window.innerWidth*(window.devicePixelRatio||1))>=2200?'f2k/':'f/';
+   f2k/ 2560 nativo para telas com largura efetiva >= 2200px (1440p/4K).
+   Se o aparelho nao sustentar o 2K (engasgos ou rede), rebaixa sozinho para
+   f/ em tempo real; ?tier=2k ou ?tier=hd forca um tier para teste. */
+var qTier=(location.search.match(/[?&]tier=(2k|hd)/)||[])[1];
+var TIER=qTier==='2k'?'f2k/':qTier==='hd'?'f/':((window.innerWidth*(window.devicePixelRatio||1))>=2200?'f2k/':'f/');
 var TW=TIER==='f2k/'?2560:1920, TH=TIER==='f2k/'?1440:1080;
 /* fallback: host sem o tier 2K (ex.: demo) troca sozinho para f/ no primeiro 404 */
 function tierFallback(){
   if(TIER==='f/')return;
-  TIER='f/';TW=1920;TH=1080;
-  CH.forEach(function(c,i){
-    c.dir='f/cap'+(i+1)+'/';c.fw=TW;c.fh=TH;
+  TIER='f/';TW=1920;TH=1080;bmBudget();
+  CH.forEach(function(c){
+    c.dir='f/'+c.sub;c.fw=TW;c.fh=TH;
     for(var f=0;f<c.frames;f++){if(c.st[f]&&c.st[f]!==2&&c.st[f]!==1)c.st[f]=0;}
   });
 }
 var CH=[
-  {id:'Chegada',   dir:TIER+'cap1/',    frames:80, fw:TW, fh:TH, t0:0.000, t1:0.154},
-  {id:'Fachada',   dir:TIER+'cap2/',    frames:80, fw:TW, fh:TH, t0:0.154, t1:0.308},
-  {id:'Pavimentos',dir:TIER+'cap3/',    frames:60, fw:TW, fh:TH, t0:0.308, t1:0.423},
-  {id:'Entrada',   dir:TIER+'entrada/', frames:80, fw:TW, fh:TH, t0:0.423, t1:0.577},
-  {id:'Living',    dir:TIER+'cap4/',    frames:80, fw:TW, fh:TH, t0:0.577, t1:0.731},
-  {id:'Vista',     dir:TIER+'cap5/',    frames:60, fw:TW, fh:TH, t0:0.731, t1:0.846},
-  {id:'Noite',     dir:TIER+'cap6/',    frames:80, fw:TW, fh:TH, t0:0.846, t1:1.000}
+  {id:'Chegada',   sub:'cap1/',    frames:80, t0:0.000, t1:0.154},
+  {id:'Fachada',   sub:'cap2/',    frames:80, t0:0.154, t1:0.308},
+  {id:'Pavimentos',sub:'cap3/',    frames:60, t0:0.308, t1:0.423},
+  {id:'Entrada',   sub:'entrada/', frames:80, t0:0.423, t1:0.577},
+  {id:'Living',    sub:'cap4/',    frames:80, t0:0.577, t1:0.731},
+  {id:'Vista',     sub:'cap5/',    frames:60, t0:0.731, t1:0.846},
+  {id:'Noite',     sub:'cap6/',    frames:80, t0:0.846, t1:1.000}
 ];
 /* um arquivo por quadro (~160KB): nenhuma textura gigante na GPU, nenhum
    fatiamento em tempo real. Image.decode() assincrono; a pintura usa apenas
    quadros ja decodificados e cai para o vizinho global mais proximo. */
 var TOT=0;
 CH.forEach(function(c,idx){
-  c.i=idx;
+  c.i=idx;c.dir=TIER+c.sub;c.fw=TW;c.fh=TH;
   c.im=new Array(c.frames);   /* Image por quadro */
   c.st=new Array(c.frames);   /* 0/undef: nada · 1: baixando · 2: decodificado */
   c.f0=TOT;TOT+=c.frames;
@@ -400,15 +403,56 @@ function pumpLoad(){
   }
 }
 
+/* ---------- cache de ImageBitmap: pintura sem re-decodificar ----------
+   O navegador descarta a versao decodificada dos 520 Image sob pressao de
+   memoria; redesenhar um quadro descartado re-decodifica NA HORA do paint
+   (10-30ms) — o micro-engasgo sentido no scroll. Mantemos uma janela de
+   ImageBitmap em torno do quadro atual (orcamento por deviceMemory) e a
+   pintura prefere bitmaps garantidos; ao sair da janela, close() devolve RAM. */
+var BM=Object.create(null),bmN=0,BMAX=24,AHEAD=10,lastBlitG=-1;
+var hasBM=typeof createImageBitmap==='function';
+function bmBudget(){
+  var mb=((navigator.deviceMemory||4)>=8)?360:180;
+  BMAX=Math.max(12,Math.min(48,Math.round(mb*1048576/(TW*TH*4))));
+  AHEAD=Math.max(4,Math.min(10,BMAX-6));
+}
+bmBudget();
+function bmPrune(){
+  while(bmN>BMAX){
+    var far=-1,fd=-1;
+    for(var k in BM){
+      var g=+k;
+      if(g===lastBlitG||BM[g]===1)continue;
+      var d=Math.abs(g-curG);
+      if(d>fd){fd=d;far=g;}
+    }
+    if(far<0)return;
+    try{if(BM[far].close)BM[far].close();}catch(e){}
+    delete BM[far];bmN--;
+  }
+}
+function bmWant(g){
+  if(!hasBM||g<0||g>=TOT||BM[g]!==undefined)return;
+  var e=G[g];
+  if(e.c.st[e.fi]!==2)return;
+  BM[g]=1;
+  createImageBitmap(e.c.im[e.fi]).then(function(b){
+    if(BM[g]===1){BM[g]=b;bmN++;bmPrune();}
+    else if(b.close)b.close();
+  }).catch(function(){delete BM[g];});
+}
+
 /* ---------- canvas ---------- */
 var canvas=document.getElementById('scene');
 var ctx=canvas.getContext('2d');
 var dpr=Math.min(window.devicePixelRatio||1,2);
 function resize(){
-  canvas.width=Math.round(window.innerWidth*dpr);
-  canvas.height=Math.round(window.innerHeight*dpr);
+  var w=Math.round(window.innerWidth*dpr),h=Math.round(window.innerHeight*dpr);
+  if(canvas.width!==w)canvas.width=w;
+  if(canvas.height!==h)canvas.height=h;
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality='high';
+  lastKey='';
 }
 window.addEventListener('resize',resize);
 resize();
@@ -503,7 +547,7 @@ function capAt(t){
   for(var i=0;i<CH.length;i++){if(t<CH[i].t1)return i;}
   return CH.length-1;
 }
-var lastDrawn=null;
+var lastDrawn=null,lastKey='',fbDist=0;
 function draw(t){
   var ci=capAt(t);
   var c=CH[ci];
@@ -512,6 +556,9 @@ function draw(t){
   var fi=Math.round(local*(c.frames-1));
   curG=c.f0+fi;
   pumpLoad();
+  bmWant(curG);
+  for(var o=1;o<=AHEAD;o++)bmWant(curG+o*scrollDir);
+  bmWant(curG-scrollDir);bmWant(curG-2*scrollDir);
   var g=-1;
   if(c.st[fi]===2)g=curG;
   else{
@@ -524,25 +571,33 @@ function draw(t){
     }
   }
   if(g<0){
+    fbDist=999;
     buf.classList.add('on');
     if(lastDrawn)blitI(lastDrawn);
     return;
   }
+  fbDist=Math.abs(g-curG);
+  bmWant(g);
   var e=G[g];
-  blitI(e.c.im[e.fi]);
-  lastDrawn=e.c.im[e.fi];
+  var src=(BM[g]&&BM[g]!==1)?BM[g]:e.c.im[e.fi];
+  var key=g+'|'+canvas.width+'|'+canvas.height;
+  if(key!==lastKey){
+    blitI(src);
+    lastKey=key;lastBlitG=g;lastDrawn=src;
+  }
   buf.classList.toggle('on',g!==curG);
 }
 function blitI(im){
-  if(!im||!im.naturalWidth)return;
+  var iw=im?(im.naturalWidth||im.width):0,ih=im?(im.naturalHeight||im.height):0;
+  if(!iw||!ih)return;
   var cw=canvas.width,chh=canvas.height;
-  var ir=im.naturalWidth/im.naturalHeight,cr=cw/chh,dw,dh;
+  var ir=iw/ih,cr=cw/chh,dw,dh;
   if(cr>ir){dw=cw;dh=cw/ir;}else{dh=chh;dw=chh*ir;}
   try{ctx.drawImage(im,(cw-dw)/2,(chh-dh)/2,dw,dh);}catch(e){}
 }
 
 /* ---------- loop ---------- */
-var lastTs=0;
+var lastTs=0,jk=0,sv=0,lastBar=-1,lastCi=-1;
 function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs){lastTs=ts;return;}
@@ -554,20 +609,34 @@ function loop(ts){
   var t=prog;
 
   draw(t);
-  bar.style.width=(t*100)+'%';
+  var moving=Math.abs(target-prog)>0.0008;
+  if(moving){
+    if(dt>42)jk++;else if(jk>0)jk-=0.05;
+    if(fbDist>4&&fbDist<900)sv+=dt;else sv=Math.max(0,sv-2*dt);
+    if(TIER==='f2k/'&&(jk>=9||sv>=900))tierFallback();
+  }
+  var bw=Math.round(t*1000);
+  if(bw!==lastBar){lastBar=bw;bar.style.width=(bw/10)+'%';}
   if(!hintGone&&target>0.008){hintGone=true;hint.style.opacity=0;}
 
   caps.forEach(function(cp){
     var o=fadeWin(t,cp.s,cp.e);
-    cp.el.style.opacity=o;
-    cp.el.style.visibility=o>0.01?'visible':'hidden';
-    if(!cp.center)cp.el.style.transform='translateY('+((1-o)*14)+'px)';
+    var oo=Math.round(o*200);
+    if(oo!==cp.lo){
+      cp.lo=oo;
+      cp.el.style.opacity=o;
+      cp.el.style.visibility=o>0.01?'visible':'hidden';
+      if(!cp.center)cp.el.style.transform='translateY('+((1-o)*14).toFixed(1)+'px)';
+    }
   });
   capEnd.style.pointerEvents=fadeWin(t,0.879,1.01)>0.5?'auto':'none';
   capApt.style.pointerEvents=fadeWin(t,0.322,0.409)>0.5?'auto':'none';
 
   var ci=capAt(t);
-  chBtns.forEach(function(b,i){b.classList.toggle('on',i===ci);});
+  if(ci!==lastCi){
+    lastCi=ci;
+    chBtns.forEach(function(b,i){b.classList.toggle('on',i===ci);});
+  }
 }
 requestAnimationFrame(loop);
 })();
