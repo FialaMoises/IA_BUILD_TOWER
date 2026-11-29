@@ -72,3 +72,4 @@ Se a construtora fornecer o **modelo 3D** (Revit/SketchUp → glTF), o modo 3D a
 - Solução definitiva: **1 arquivo .webp por quadro** (`site/f/capN/f_NNN.webp`, ~165KB), carregados por prioridade de distância do ponto do scroll (6 em paralelo) e decodificados com `Image.decode()`. Medido no hardware real: zero quedas >50ms nas rajadas, contra +11 do motor de sprites.
 - Scrollytelling precisa de `history.scrollRestoration='manual'` + `scrollTo(0,0)` no load — a restauração de scroll do navegador quebra o carregamento priorizado e deixa o loader pendurado.
 - Fallback de quadro ausente deve procurar na linha do tempo GLOBAL (capítulos vizinhos), nunca só dentro do capítulo atual, senão salto largo = tela preta.
+- Extração dos quadros: SEMPRE direto do MP4 original (`ffmpeg -vf fps=10 -c:v libwebp -quality 90 -preset photo`), nunca recortando de sprites já comprimidos — a compressão dupla come nitidez.
