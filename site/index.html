@@ -18,7 +18,7 @@
   }
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Sora',system-ui,sans-serif;background:#0e131d;color:var(--ink)}
-  #scroll-space{height:1180vh;height:1180svh}
+  #scroll-space{height:1400vh;height:1400svh}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #vignette{
     position:fixed;inset:0;pointer-events:none;
@@ -238,7 +238,7 @@
 
 <div id="loader"><div><div class="big">Braz Tower</div><div class="pct">carregando <span id="pctN">0</span>%</div></div></div>
 
-<section class="caption" id="cap-title" data-start="-0.1" data-end="0.109">
+<section class="caption" id="cap-title" data-start="-0.1" data-end="0.095">
   <div class="tScrim" aria-hidden="true"></div>
   <div class="tLock">
     <h1>Braz Tower</h1>
@@ -248,7 +248,7 @@
   </div>
 </section>
 
-<section class="caption pos-right" id="cap-loc" data-start="0.041" data-end="0.149">
+<section class="caption pos-right" id="cap-loc" data-start="0.032" data-end="0.118">
   <h2>Localização</h2>
   <p>Av. Brás de Aguiar, entre a Av. Generalíssimo Deodoro e a Tv. Quintino Bocaiúva — coração do bairro de Nazaré.</p>
   <div class="mapBox">
@@ -258,47 +258,47 @@
   </div>
 </section>
 
-<section class="caption pos-left" data-start="0.172" data-end="0.289">
+<section class="caption pos-left" data-start="0.155" data-end="0.245">
   <h2>Um home boutique na Brás de Aguiar</h2>
   <p>Studios de <b>30 a 45 m²</b>, apartamentos Concept com ofurô de <b>81 a 95 m²</b> e unidades de <b>102 m² com três suítes</b> — com o casarão histórico preservado na entrada.</p>
 </section>
 
-<section class="caption pos-left" data-start="0.322" data-end="0.409">
+<section class="caption pos-left" data-start="0.296" data-end="0.378">
   <h2>Do embasamento ao rooftop</h2>
   <p>A torre inteira em um olhar. No produto final, este capítulo abre a <b>seleção interativa de pavimento</b> — altura, luz e vista mudando com o andar, como no protótipo 3D.</p>
   <button class="capbtn" id="goApt">Explorar o apartamento de 102 m²</button>
 </section>
 
-<section class="caption pos-right" data-start="0.44" data-end="0.555">
+<section class="caption pos-right" data-start="0.398" data-end="0.505">
   <h2>A caminho de casa</h2>
   <p>A câmera sobe pela fachada, atravessa a varanda — e entra direto na sala do tipo <b>102 m²</b>.</p>
 </section>
 
-<section class="caption pos-left" data-start="0.595" data-end="0.713">
+<section class="caption pos-left" data-start="0.528" data-end="0.635">
   <h2>Living do tipo de 102 m²</h2>
   <p>A maior tipologia da torre, com <b>três suítes</b> e interiores assinados por Natalia Jacob.</p>
 </section>
 
-<section class="caption pos-right" data-start="0.329" data-end="0.416">
+<section class="caption pos-right" data-start="0.304" data-end="0.380">
   <h2>Tipologias</h2>
   <div class="tipo"><span class="tl">Studios</span><span class="tv">30–45 m²</span></div>
   <div class="tipo"><span class="tl">Concept com ofurô</span><span class="tv">81–95 m²</span></div>
   <div class="tipo"><span class="tl">Três suítes</span><span class="tv">102 m²</span></div>
 </section>
 
-<section class="caption pos-right" data-start="0.745" data-end="0.832">
+<section class="caption pos-right" data-start="0.715" data-end="0.798">
   <h2>O fim de tarde sobre Nazaré</h2>
   <p>Telhados, mangueiras e a <b>baía no horizonte</b> — a vista aberta do rooftop.</p>
 </section>
 
-<section class="caption pos-left" data-start="0.752" data-end="0.836">
+<section class="caption pos-left" data-start="0.722" data-end="0.804">
   <h2>Lazer no rooftop</h2>
   <div class="chips">
     <span class="chip">Lounge</span><span class="chip">Restaurante</span><span class="chip">Piscinas</span><span class="chip">Beach tennis</span><span class="chip">Fitness · 2 ambientes</span><span class="chip">Sauna</span><span class="chip">Coworking</span><span class="chip">Espaço gourmet</span><span class="chip">Brinquedoteca</span><span class="chip">Pet garden</span>
   </div>
 </section>
 
-<section class="caption" id="cap-end" data-start="0.879" data-end="1.01">
+<section class="caption" id="cap-end" data-start="0.878" data-end="1.01">
   <h2>Anoitece na Braz</h2>
   <p>Lounge e restaurante no rooftop — e a torre acesa sobre o bairro. Fim do tour, começo da conversa.</p>
   <button id="cta">Agendar visita</button>
@@ -348,13 +348,15 @@ function tierFallback(){
   });
 }
 var CH=[
-  {id:'Chegada',   sub:'cap1/',    frames:80, t0:0.000, t1:0.154},
-  {id:'Fachada',   sub:'cap2/',    frames:80, t0:0.154, t1:0.308},
-  {id:'Pavimentos',sub:'cap3/',    frames:60, t0:0.308, t1:0.423},
-  {id:'Entrada',   sub:'entrada/', frames:80, t0:0.423, t1:0.577},
-  {id:'Living',    sub:'cap4/',    frames:80, t0:0.577, t1:0.731},
-  {id:'Vista',     sub:'cap5/',    frames:60, t0:0.731, t1:0.846},
-  {id:'Noite',     sub:'cap6/',    frames:80, t0:0.846, t1:1.000}
+  {id:'Chegada', sub:'pano1/',   frames:80, t0:0.0000, t1:0.1290},
+  {id:'Casarão', sub:'pano2/',   frames:80, t0:0.1290, t1:0.2581},
+  {id:'Lazer',   sub:'pano3/',   frames:80, t0:0.2581, t1:0.3871},
+  {id:'Entrada', sub:'entrada/', frames:80, t0:0.3871, t1:0.5161},
+  {id:'Living',  sub:'cap4/',    frames:80, t0:0.5161, t1:0.6452},
+  {id:'',        sub:'ponteb/',  frames:40, t0:0.6452, t1:0.7097, br:1},
+  {id:'Vista',   sub:'cap5/',    frames:60, t0:0.7097, t1:0.8065},
+  {id:'',        sub:'pontec/',  frames:40, t0:0.8065, t1:0.8710, br:1},
+  {id:'Noite',   sub:'cap6/',    frames:80, t0:0.8710, t1:1.0000}
 ];
 /* um arquivo por quadro (~160KB): nenhuma textura gigante na GPU, nenhum
    fatiamento em tempo real. Image.decode() assincrono; a pintura usa apenas
@@ -496,24 +498,27 @@ var caps=[].slice.call(document.querySelectorAll('.caption')).map(function(el){
          center:el.id==='cap-title'||el.id==='cap-end'};
 });
 var capEnd=document.getElementById('cap-end');
-var capApt=document.querySelector('.caption[data-start="0.322"]');
+var capApt=document.querySelector('.caption[data-start="0.296"]');
 var hint=document.getElementById('hint'),hintGone=false;
 var bar=document.getElementById('bar');
 var buf=document.getElementById('buf');
 
 var chWrap=document.getElementById('chapters');
-var chBtns=CH.map(function(c,i){
+var chBtns=[];
+CH.forEach(function(c,i){
+  if(c.br)return; /* pontes do plano-sequencia nao ganham marcador */
   var b=document.createElement('button');
   b.innerHTML='<span class="dot"></span><span class="lbl">'+c.id+'</span>';
   b.setAttribute('aria-label','Ir para: '+c.id);
   var tt=c.t0+(c.t1-c.t0)*0.25;
   if(i===0)tt=0.02;
   if(i===CH.length-1)tt=0.97;
+  b._ci=i;
   b.addEventListener('click',function(){
     window.scrollTo({top:tt*maxScroll,behavior:reduced?'auto':'smooth'});
   });
   chWrap.appendChild(b);
-  return b;
+  chBtns.push(b);
 });
 
 var toast=document.getElementById('toast'),toastTimer=null;
@@ -629,13 +634,14 @@ function loop(ts){
       if(!cp.center)cp.el.style.transform='translateY('+((1-o)*14).toFixed(1)+'px)';
     }
   });
-  capEnd.style.pointerEvents=fadeWin(t,0.879,1.01)>0.5?'auto':'none';
-  capApt.style.pointerEvents=fadeWin(t,0.322,0.409)>0.5?'auto':'none';
+  capEnd.style.pointerEvents=fadeWin(t,0.878,1.01)>0.5?'auto':'none';
+  capApt.style.pointerEvents=fadeWin(t,0.296,0.378)>0.5?'auto':'none';
 
   var ci=capAt(t);
+  while(ci>0&&CH[ci].br)ci--;
   if(ci!==lastCi){
     lastCi=ci;
-    chBtns.forEach(function(b,i){b.classList.toggle('on',i===ci);});
+    chBtns.forEach(function(b){b.classList.toggle('on',b._ci===ci);});
   }
 }
 requestAnimationFrame(loop);
