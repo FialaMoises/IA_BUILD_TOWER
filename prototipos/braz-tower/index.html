@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Braz Tower Residence — protótipo de tour por scroll (não oficial)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prata&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#f4efe6;
+    --ink-dim:rgba(244,239,230,.68);
+    --panel:rgba(14,13,10,.55);
+    --line:rgba(244,239,230,.22);
+    --amber:#ffac6a;
+    --amber-deep:#2a1606;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Sora',system-ui,sans-serif;
+    color:var(--ink);
+    background:#101520;
+  }
+  #scroll-space{height:800vh}
+  canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #vignette{
+    position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center,transparent 58%,rgba(8,8,10,.42) 100%);
+  }
+  #fallback{
+    position:fixed;inset:0;display:none;place-items:center;text-align:center;
+    padding:24px;background:#101520;z-index:60;
+  }
+  #fallback p{max-width:420px;line-height:1.6;color:var(--ink-dim)}
+
+  .brand{position:fixed;top:26px;left:30px;z-index:20;line-height:1.25}
+  .brand .name{font-family:'Prata',serif;font-size:19px}
+  .brand .tag{font-size:11px;font-weight:300;color:var(--ink-dim);margin-top:2px}
+
+  .caption{
+    position:fixed;z-index:15;max-width:370px;
+    padding:22px 26px;
+    background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border-left:2px solid var(--amber);
+    border-radius:0 10px 10px 0;
+    opacity:0;visibility:hidden;pointer-events:none;
+    will-change:opacity,transform;
+  }
+  .caption h2{
+    font-family:'Prata',serif;font-weight:400;
+    font-size:clamp(21px,2.4vw,27px);line-height:1.28;margin-bottom:10px;
+  }
+  .caption p{font-size:14px;font-weight:300;line-height:1.65;color:var(--ink-dim)}
+  .caption p b{font-weight:500;color:var(--ink)}
+  .pos-left{left:5vw;bottom:14vh}
+  .pos-right{right:6vw;bottom:16vh}
+
+  #cap-title{
+    left:50%;top:44%;transform:translate(-50%,-50%);
+    background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+    text-align:center;max-width:none;padding:0;
+  }
+  #cap-title h1{
+    font-family:'Prata',serif;font-weight:400;
+    font-size:clamp(38px,6.8vw,80px);line-height:1.08;
+    text-shadow:0 2px 40px rgba(8,8,10,.55);
+  }
+  #cap-title .place{font-size:15px;font-weight:300;margin-top:14px}
+  #cap-title .lead{font-size:13px;font-weight:300;margin-top:6px;color:var(--ink-dim)}
+
+  #cap-end{
+    left:50%;top:50%;transform:translate(-50%,-50%);
+    background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+    text-align:center;max-width:520px;padding:0 10px;
+  }
+  #cap-end h2{font-size:clamp(30px,4.4vw,46px)}
+  #cap-end p{margin-bottom:22px}
+  #cta{
+    pointer-events:auto;cursor:pointer;
+    font-family:'Sora',sans-serif;font-size:15px;font-weight:500;
+    color:var(--amber-deep);background:var(--amber);
+    border:none;border-radius:999px;padding:14px 34px;
+    transition:transform .18s ease,box-shadow .18s ease;
+  }
+  #cta:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,172,106,.35)}
+  #cta:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  .proto-note{font-size:11px;font-weight:300;color:var(--ink-dim);margin-top:16px;line-height:1.6}
+
+  #ruler{
+    position:fixed;right:26px;top:50%;transform:translateY(-50%);
+    z-index:18;display:flex;flex-direction:column;align-items:flex-end;gap:12px;
+    opacity:0;visibility:hidden;pointer-events:none;will-change:opacity;
+  }
+  #ruler .readout{
+    text-align:right;background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    padding:10px 16px;border-radius:10px;border-right:2px solid var(--amber);
+  }
+  #ruler .readout .big{font-family:'Prata',serif;font-size:27px;line-height:1.1}
+  #ruler .readout .sub{font-size:11px;font-weight:300;color:var(--ink-dim);margin-top:2px}
+  #floors{
+    display:flex;flex-direction:column-reverse;align-items:flex-end;gap:3px;
+    max-height:52vh;overflow-y:auto;padding:6px 2px;scrollbar-width:none;
+  }
+  #floors::-webkit-scrollbar{display:none}
+  #floors button{
+    font-family:'Sora',sans-serif;font-size:12px;font-weight:400;
+    color:var(--ink-dim);background:none;border:none;cursor:pointer;
+    padding:2px 10px 2px 18px;line-height:1.5;
+    border-right:2px solid var(--line);
+    transition:color .15s,border-color .15s,transform .15s;
+  }
+  #floors button:hover{color:var(--ink)}
+  #floors button:focus-visible{outline:1.5px solid var(--amber);outline-offset:2px;border-radius:4px}
+  #floors button.on{
+    color:var(--amber);border-right-color:var(--amber);
+    font-weight:600;transform:translateX(-5px);
+  }
+
+  #chapters{
+    position:fixed;left:30px;top:50%;transform:translateY(-50%);
+    z-index:18;display:flex;flex-direction:column;gap:18px;
+  }
+  #chapters button{display:flex;align-items:center;gap:10px;background:none;border:none;cursor:pointer;padding:2px}
+  #chapters .dot{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .2s,transform .2s;flex:none}
+  #chapters .lbl{
+    font-size:11.5px;font-weight:300;color:var(--ink-dim);
+    opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .2s;
+  }
+  #chapters button:hover .lbl,#chapters button.on .lbl{opacity:1;transform:none}
+  #chapters button.on .dot{background:var(--amber);transform:scale(1.5)}
+  #chapters button:focus-visible{outline:1.5px solid var(--amber);outline-offset:2px;border-radius:4px}
+
+  #hint{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:16;text-align:center;transition:opacity .5s}
+  #hint .txt{font-size:12.5px;font-weight:300;color:var(--ink-dim)}
+  #hint .chev{
+    width:16px;height:16px;margin:8px auto 0;
+    border-right:1.5px solid var(--ink-dim);border-bottom:1.5px solid var(--ink-dim);
+    transform:rotate(45deg);animation:drop 1.8s ease-in-out infinite;
+  }
+  @keyframes drop{0%,100%{transform:translateY(0) rotate(45deg);opacity:.9}50%{transform:translateY(7px) rotate(45deg);opacity:.35}}
+
+  #toast{
+    position:fixed;bottom:34px;left:50%;transform:translate(-50%,16px);
+    z-index:40;background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:12px;
+    padding:14px 22px;font-size:13px;font-weight:300;max-width:88vw;
+    opacity:0;visibility:hidden;transition:opacity .3s,transform .3s;
+  }
+  #toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+  /* card de render oficial */
+  #renderCard{
+    position:fixed;right:26px;bottom:26px;z-index:17;width:188px;
+    cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;
+    background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:12px;padding:8px;text-align:left;
+    transition:transform .18s ease;will-change:opacity;
+  }
+  #renderCard:hover{transform:translateY(-3px)}
+  #renderCard:focus-visible{outline:1.5px solid var(--amber);outline-offset:2px}
+  #renderCard img{width:100%;height:106px;object-fit:cover;border-radius:7px;display:block;background:#1a2230}
+  #renderCard .rc-kicker{font-size:10.5px;font-weight:300;color:var(--ink-dim);margin:7px 2px 1px}
+  #renderCard .rc-name{font-size:13px;font-weight:400;margin:0 2px 2px;color:var(--ink)}
+
+  /* lightbox */
+  #lightbox{
+    position:fixed;inset:0;z-index:50;background:rgba(5,8,14,.93);
+    display:none;align-items:center;justify-content:center;flex-direction:column;
+  }
+  #lightbox.open{display:flex}
+  #lightbox img{max-width:92vw;max-height:76vh;border-radius:8px;background:#1a2230}
+  #lb-cap{font-size:13px;font-weight:300;color:var(--ink-dim);margin-top:14px;text-align:center;padding:0 18px;max-width:640px}
+  .lb-btn{
+    position:absolute;display:grid;place-items:center;
+    width:46px;height:46px;border-radius:50%;cursor:pointer;
+    background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    font-size:22px;line-height:1;font-family:'Sora',sans-serif;
+  }
+  .lb-btn:hover{border-color:var(--amber);color:var(--amber)}
+  .lb-btn:focus-visible{outline:1.5px solid var(--amber);outline-offset:2px}
+  #lb-close{top:22px;right:22px}
+  #lb-prev{left:18px;top:50%;transform:translateY(-50%)}
+  #lb-next{right:18px;top:50%;transform:translateY(-50%)}
+
+  @media (prefers-reduced-motion:reduce){
+    #hint .chev{animation:none}
+  }
+
+  @media (max-width:768px){
+    .brand{top:18px;left:18px}
+    .brand .name{font-size:16px}
+    #chapters{left:14px;gap:14px}
+    #chapters .lbl{display:none}
+    .caption{left:16px;right:84px;bottom:74px;max-width:none;padding:16px 18px}
+    .pos-left,.pos-right{left:16px;right:84px;bottom:74px}
+    .caption h2{font-size:19px}
+    .caption p{font-size:13px}
+    #cap-title{left:50%;right:auto;bottom:auto;width:88vw}
+    #cap-end{left:50%;right:auto;bottom:auto;width:88vw}
+    #ruler{right:10px}
+    #ruler .readout{padding:8px 12px}
+    #ruler .readout .big{font-size:21px}
+    #floors{max-height:38vh}
+    #floors button{font-size:11px;padding:1px 8px 1px 14px}
+    #hint{bottom:18px}
+    #renderCard{top:14px;right:14px;bottom:auto;width:128px;padding:6px}
+    #renderCard img{height:66px}
+    #renderCard .rc-kicker{font-size:9.5px;margin-top:5px}
+    #renderCard .rc-name{font-size:11px}
+    #lb-prev{left:8px}
+    #lb-next{right:8px}
+  }
+</style>
+</head>
+<body>
+
+<div id="scroll-space"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="vignette"></div>
+
+<div id="fallback"><p>Não foi possível carregar o visualizador 3D neste dispositivo. Tente recarregar a página ou abrir em outro navegador.</p></div>
+
+<header class="brand">
+  <div class="name">Braz Tower Residence</div>
+  <div class="tag">protótipo não oficial de tour interativo</div>
+</header>
+
+<nav id="chapters" aria-label="Capítulos do tour"></nav>
+
+<section class="caption" id="cap-title" data-start="0" data-end="0.115">
+  <h1>Braz Tower Residence</h1>
+  <div class="place">Av. Brás de Aguiar — Nazaré, Belém</div>
+  <div class="lead">Protótipo não oficial — um tour guiado pelo seu scroll</div>
+</section>
+
+<section class="caption pos-left" data-start="0.17" data-end="0.315">
+  <h2>Um home boutique na Brás de Aguiar</h2>
+  <p>Studios de <b>30 a 45 m²</b>, apartamentos Concept com ofurô de <b>81 a 95 m²</b> e unidades de <b>102 m² com três suítes</b> — com o casarão histórico preservado na entrada.</p>
+</section>
+
+<section class="caption pos-left" data-start="0.35" data-end="0.485">
+  <h2>Escolha um pavimento</h2>
+  <p>A régua ao lado controla o andar em exibição — <b>altura, luz e vista</b> mudam com ele. Depois, continue rolando para entrar.</p>
+</section>
+
+<section class="caption pos-left" data-start="0.545" data-end="0.70">
+  <h2>Living do tipo de 102 m²</h2>
+  <p>A maior tipologia da torre, com <b>três suítes</b>. Ambientação simplificada do protótipo — os interiores reais são assinados por Natalia Jacob.</p>
+</section>
+
+<section class="caption pos-right" data-start="0.745" data-end="0.875">
+  <h2>A vista do <span class="floor-ord">22º</span> pavimento</h2>
+  <p>A <b><span class="floor-h">71,0</span> m</b> do chão, o fim de tarde sobre os telhados e mangueiras de Nazaré — e a baía no horizonte.</p>
+</section>
+
+<section class="caption" id="cap-end" data-start="0.915" data-end="1.01">
+  <h2>Anoitece na Braz</h2>
+  <p>O rooftop acende — lounge com restaurante no topo — e a torre segue viva. Fim do tour, começo da conversa.</p>
+  <button id="cta">Agendar visita</button>
+  <div class="proto-note">Protótipo demonstrativo não oficial, sem vínculo com a Leal Moreira ou a MMI Incorporações.<br>Volumetria, medidas e ambientes aproximados. Renders exibidos são imagens públicas de divulgação<br>© Leal Moreira / MMI Incorporações, usadas apenas como referência de estudo.</div>
+</section>
+
+<aside id="ruler" aria-label="Seleção de pavimento">
+  <div class="readout">
+    <div class="big"><span class="floor-ord">22º</span></div>
+    <div class="sub"><span class="floor-h">71,0</span> m de altura</div>
+  </div>
+  <div id="floors"></div>
+</aside>
+
+<button id="renderCard" aria-label="Ampliar render oficial">
+  <img id="rc-img" src="" alt="" loading="lazy" decoding="async">
+  <div class="rc-kicker">Render oficial</div>
+  <div class="rc-name" id="rc-name"></div>
+</button>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Galeria de renders">
+  <img id="lb-img" src="" alt="">
+  <div id="lb-cap"></div>
+  <button class="lb-btn" id="lb-close" aria-label="Fechar">&times;</button>
+  <button class="lb-btn" id="lb-prev" aria-label="Imagem anterior">&lsaquo;</button>
+  <button class="lb-btn" id="lb-next" aria-label="Próxima imagem">&rsaquo;</button>
+</div>
+
+<div id="hint"><div class="txt">Role para explorar</div><div class="chev"></div></div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+        onerror="document.getElementById('fallback').style.display='grid'"></script>
+<script>
+(function(){
+'use strict';
+if(typeof THREE==='undefined'){return;}
+
+/* ============================================================
+   CONSTANTES — volumetria aproximada do Braz Tower
+   Volume A (varandas terracota): x -11..5, z -9..9
+   Volume B (brises grafite):     x  5..11.2, z -9.2..9.2
+============================================================ */
+var N_FLOORS=30, FLOOR_H=3.0, BASE_H=8;
+var AX=-3, AW=16, AD=18;        /* centro e dimensões do volume A */
+var TOP=BASE_H+N_FLOORS*FLOOR_H; /* 98 */
+var selFloor=22;
+function floorBaseY(n){return BASE_H+(n-1)*FLOOR_H;}
+var fyTarget=floorBaseY(selFloor), fyCur=fyTarget;
+
+var reduced=false;
+try{reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function sstep(a,b,v){var x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x);}
+function fadeWin(t,a,b,f){f=f||0.035;return Math.min(sstep(a,a+f,t),1-sstep(b-f,b,t));}
+function lerp(a,b,u){return a+(b-a)*u;}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ============================================================
+   RENDERER / CENA
+============================================================ */
+var canvas=document.getElementById('scene');
+var renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});}
+catch(e){document.getElementById('fallback').style.display='grid';return;}
+var isMobile=Math.min(window.innerWidth,window.innerHeight)<620;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(48,1,0.1,2000);
+scene.add(camera);
+
+/* ============================================================
+   CÉU + SOL + ESTRELAS
+============================================================ */
+var skyUni={top:{value:new THREE.Color(0x86b7dd)},bottom:{value:new THREE.Color(0xcfe0ea)}};
+var skyMat=new THREE.ShaderMaterial({
+  uniforms:skyUni,side:THREE.BackSide,depthWrite:false,fog:false,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 bottom;varying vec3 vP;void main(){float h=normalize(vP).y;float f=smoothstep(-0.06,0.38,h);gl_FragColor=vec4(mix(bottom,top,f),1.0);}'
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(980,24,16),skyMat));
+scene.fog=new THREE.Fog(0xcfe0ea,160,1150);
+
+function glowTexture(inner,outer){
+  var c=document.createElement('canvas');c.width=c.height=128;
+  var g=c.getContext('2d');
+  var gr=g.createRadialGradient(64,64,6,64,64,64);
+  gr.addColorStop(0,inner);gr.addColorStop(0.35,inner);gr.addColorStop(1,outer);
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+var sunMat=new THREE.SpriteMaterial({
+  map:glowTexture('rgba(255,236,190,1)','rgba(255,150,70,0)'),
+  transparent:true,depthWrite:false,fog:false
+});
+var sun=new THREE.Sprite(sunMat);
+sun.scale.set(150,150,1);
+scene.add(sun);
+
+var starGeo=new THREE.BufferGeometry();
+(function(){
+  var pts=[],i,a,r,y;
+  for(i=0;i<420;i++){
+    a=Math.random()*Math.PI*2;
+    y=160+Math.random()*600;
+    r=Math.sqrt(Math.max(1,900*900-y*y))*(0.35+Math.random()*0.65);
+    pts.push(Math.cos(a)*r,y,Math.sin(a)*r);
+  }
+  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+})();
+var starMat=new THREE.PointsMaterial({color:0xcfe0ff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,fog:false});
+scene.add(new THREE.Points(starGeo,starMat));
+
+/* ============================================================
+   LUZES
+============================================================ */
+var hemi=new THREE.HemisphereLight(0xbcd4e8,0x5a4f41,0.75);
+scene.add(hemi);
+var sunLight=new THREE.DirectionalLight(0xffe2b0,1.15);
+sunLight.castShadow=true;
+sunLight.shadow.mapSize.set(isMobile?1024:2048,isMobile?1024:2048);
+sunLight.shadow.camera.left=-170;sunLight.shadow.camera.right=170;
+sunLight.shadow.camera.top=180;sunLight.shadow.camera.bottom=-170;
+sunLight.shadow.camera.near=10;sunLight.shadow.camera.far=1000;
+sunLight.shadow.bias=-0.0006;
+scene.add(sunLight);scene.add(sunLight.target);
+var ambient=new THREE.AmbientLight(0x404a5a,0.35);
+scene.add(ambient);
+var roomLight=new THREE.PointLight(0xffd9b0,0,30,2);
+scene.add(roomLight);
+
+/* ============================================================
+   CHÃO, RUA, ÁGUA NO HORIZONTE
+============================================================ */
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),
+  new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.95}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
+scene.add(ground);
+
+/* a Brás de Aguiar passa na frente do terreno */
+var road=new THREE.Mesh(new THREE.PlaneGeometry(320,9),
+  new THREE.MeshStandardMaterial({color:0x2e3338,roughness:0.95}));
+road.rotation.x=-Math.PI/2;road.position.set(0,0.04,36);
+scene.add(road);
+var walkMat=new THREE.MeshStandardMaterial({color:0x7c766a,roughness:0.9});
+var walk1=new THREE.Mesh(new THREE.PlaneGeometry(320,4),walkMat);
+walk1.rotation.x=-Math.PI/2;walk1.position.set(0,0.05,30);
+scene.add(walk1);
+var walk2=new THREE.Mesh(new THREE.PlaneGeometry(320,4),walkMat);
+walk2.rotation.x=-Math.PI/2;walk2.position.set(0,0.05,42);
+scene.add(walk2);
+
+var waterMat=new THREE.MeshStandardMaterial({color:0x1b3147,roughness:0.14,metalness:0.55});
+var water=new THREE.Mesh(new THREE.PlaneGeometry(760,1800),waterMat);
+water.rotation.x=-Math.PI/2;water.position.set(-690,0.14,0);
+scene.add(water);
+
+var sunStripMat=new THREE.MeshBasicMaterial({color:0xff9a4d,transparent:true,opacity:0,depthWrite:false,fog:false});
+var sunStrip=new THREE.Mesh(new THREE.PlaneGeometry(18,320),sunStripMat);
+sunStrip.rotation.x=-Math.PI/2;sunStrip.position.set(-480,0.25,-20);
+scene.add(sunStrip);
+
+/* ============================================================
+   TEXTURAS UTILITÁRIAS
+============================================================ */
+function windowTexture(cols,rows,density,rand){
+  var c=document.createElement('canvas');c.width=cols*10;c.height=rows*10;
+  var g=c.getContext('2d');
+  g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+  for(var y=0;y<rows;y++)for(var x=0;x<cols;x++){
+    if(rand()<density){
+      g.fillStyle=rand()<0.72?'#ffb366':'#ffd9a8';
+      g.fillRect(x*10+2,y*10+3,6,4);
+    }
+  }
+  var t=new THREE.CanvasTexture(c);
+  t.magFilter=THREE.NearestFilter;
+  return t;
+}
+function slatTexture(){
+  var c=document.createElement('canvas');c.width=64;c.height=64;
+  var g=c.getContext('2d');
+  g.fillStyle='#38342e';g.fillRect(0,0,64,64);
+  g.fillStyle='#2a2722';
+  for(var x=0;x<64;x+=6)g.fillRect(x,0,2,64);
+  var t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(6,1);
+  return t;
+}
+
+/* ============================================================
+   BRAZ TOWER — dois volumes
+============================================================ */
+var tower=new THREE.Group();
+scene.add(tower);
+
+var terraMat=new THREE.MeshStandardMaterial({color:0xc0714a,roughness:0.8});
+var terraDark=new THREE.MeshStandardMaterial({color:0x9c5634,roughness:0.85});
+var greenA=new THREE.MeshStandardMaterial({color:0x3a6b42,roughness:0.95});
+var greenB=new THREE.MeshStandardMaterial({color:0x2d4f35,roughness:0.95});
+var deckMat=new THREE.MeshStandardMaterial({color:0x9a7a58,roughness:0.85});
+var poolMat=new THREE.MeshStandardMaterial({color:0x2e7f9b,roughness:0.25,metalness:0.1,emissive:new THREE.Color(0x3fa8c9),emissiveIntensity:0.18});
+
+/* embasamento + terraço de lazer lateral */
+var podium=new THREE.Mesh(new THREE.BoxGeometry(30,BASE_H,24),
+  new THREE.MeshStandardMaterial({color:0xb98d6b,roughness:0.8}));
+podium.position.set(-1,BASE_H/2,0);podium.castShadow=true;podium.receiveShadow=true;
+tower.add(podium);
+var podium2=new THREE.Mesh(new THREE.BoxGeometry(14,BASE_H,22),
+  new THREE.MeshStandardMaterial({color:0xb08363,roughness:0.85}));
+podium2.position.set(20,BASE_H/2,0);podium2.castShadow=true;podium2.receiveShadow=true;
+tower.add(podium2);
+/* deck de lazer com piscina sobre o embasamento leste */
+var deck=new THREE.Mesh(new THREE.BoxGeometry(13.4,0.3,21.4),deckMat);
+deck.position.set(20,BASE_H+0.15,0);deck.receiveShadow=true;
+tower.add(deck);
+var pool1=new THREE.Mesh(new THREE.BoxGeometry(4,0.35,15),poolMat);
+pool1.position.set(21.5,BASE_H+0.3,0);
+tower.add(pool1);
+[[15.5,-9.5],[15.5,0],[15.5,9.5],[25.5,-9.5],[25.5,9.5]].forEach(function(p){
+  var v=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.8,1.4),greenA);
+  v.position.set(p[0],BASE_H+0.7,p[1]);v.castShadow=true;tower.add(v);
+});
+
+/* ---- volume A: pavimentos com varandas terracota e vegetação ---- */
+var slabGeo=new THREE.BoxGeometry(AW+1.4,0.5,AD+1.4);
+var glassGeo=new THREE.BoxGeometry(AW-0.6,FLOOR_H-0.5,AD-0.6);
+var planterGeoZ=new THREE.BoxGeometry(1.5,0.55,0.6);
+var planterGeoX=new THREE.BoxGeometry(0.6,0.55,1.5);
+var vineGeo=new THREE.BoxGeometry(0.5,1.35,0.12);
+var vineGeoX=new THREE.BoxGeometry(0.12,1.35,0.5);
+
+var floorGlass=[], baseRand=mulberry(777);
+for(var f=1;f<=N_FLOORS;f++){
+  var y=floorBaseY(f);
+  var slab=new THREE.Mesh(slabGeo,f%2?terraMat:terraDark);
+  slab.position.set(AX,y+0.25,0);slab.castShadow=true;slab.receiveShadow=true;
+  tower.add(slab);
+  var gm=new THREE.MeshStandardMaterial({
+    color:0x9fc4d8,roughness:0.16,metalness:0.6,
+    transparent:true,opacity:0.55,
+    emissive:new THREE.Color(0xffb366),emissiveIntensity:0,
+    emissiveMap:windowTexture(12,2,0.5,mulberry(1000+f*17))
+  });
+  var glass=new THREE.Mesh(glassGeo,gm);
+  glass.position.set(AX,y+0.5+(FLOOR_H-0.5)/2,0);
+  tower.add(glass);
+  floorGlass.push({mat:gm,base:0.35+baseRand()*0.65});
+
+  /* jardineiras e vegetação pendente, em padrão irregular */
+  var pr=mulberry(300+f*31);
+  var k;
+  for(k=0;k<3;k++){
+    if(pr()<0.62){
+      var pz=new THREE.Mesh(planterGeoZ,pr()<0.5?greenA:greenB);
+      pz.position.set(AX-6.5+k*6.2+pr()*1.5,y+0.78,AD/2+0.75);
+      tower.add(pz);
+      if(pr()<0.45){
+        var vz=new THREE.Mesh(vineGeo,greenB);
+        vz.position.set(pz.position.x,y-0.42,AD/2+0.98);
+        tower.add(vz);
+      }
+    }
+  }
+  for(k=0;k<2;k++){
+    if(pr()<0.6){
+      var px=new THREE.Mesh(planterGeoX,pr()<0.5?greenA:greenB);
+      px.position.set(AX-AW/2-0.75,y+0.78,-5+k*7+pr()*2);
+      tower.add(px);
+      if(pr()<0.45){
+        var vx=new THREE.Mesh(vineGeoX,greenB);
+        vx.position.set(AX-AW/2-0.98,y-0.42,px.position.z);
+        tower.add(vx);
+      }
+    }
+  }
+}
+/* pilares de quina terracota do volume A */
+var colGeo=new THREE.BoxGeometry(1.2,TOP-BASE_H+1.4,1.2);
+[[AX-AW/2,AD/2],[AX+AW/2,AD/2],[AX-AW/2,-AD/2],[AX+AW/2,-AD/2]].forEach(function(p){
+  var c=new THREE.Mesh(colGeo,terraDark);
+  c.position.set(p[0],(BASE_H+TOP)/2,p[1]);
+  c.castShadow=true;tower.add(c);
+});
+
+/* ---- volume B: banda de brises grafite ---- */
+var slatMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,roughness:0.85,map:slatTexture(),
+  emissive:new THREE.Color(0xffb366),emissiveIntensity:0,
+  emissiveMap:windowTexture(6,40,0.28,mulberry(55))
+});
+var volB=new THREE.Mesh(new THREE.BoxGeometry(6.2,TOP-BASE_H+1,18.6),slatMat);
+volB.position.set(8.2,(BASE_H+TOP)/2+0.5,0);
+volB.castShadow=true;
+tower.add(volB);
+var volBtop=new THREE.Mesh(new THREE.BoxGeometry(6.6,1.1,19),terraDark);
+volBtop.position.set(8.2,TOP+1.2,0);volBtop.castShadow=true;
+tower.add(volBtop);
+
+/* ---- coroamento do volume A: rooftop verde com lounge e piscina ---- */
+var topSlab=new THREE.Mesh(new THREE.BoxGeometry(AW+1.8,0.7,AD+1.8),terraDark);
+topSlab.position.set(AX,TOP+0.35,0);topSlab.castShadow=true;
+tower.add(topSlab);
+[[0,AD/2+0.5,AW+1.6,0.9],[0,-AD/2-0.5,AW+1.6,0.9],[AW/2+0.5,0,0.9,AD],[ -AW/2-0.5,0,0.9,AD]].forEach(function(p){
+  var hedge=new THREE.Mesh(new THREE.BoxGeometry(p[2],0.8,p[3]),greenA);
+  hedge.position.set(AX+p[0],TOP+1.1,p[1]);hedge.castShadow=true;
+  tower.add(hedge);
+});
+var loungeMat=new THREE.MeshStandardMaterial({
+  color:0xd8c9a8,roughness:0.3,metalness:0.2,transparent:true,opacity:0.6,
+  emissive:new THREE.Color(0xffc27a),emissiveIntensity:0.25
+});
+var lounge=new THREE.Mesh(new THREE.BoxGeometry(8,2.7,6),loungeMat);
+lounge.position.set(AX-2,TOP+2.1,-3);
+tower.add(lounge);
+var loungeRoof=new THREE.Mesh(new THREE.BoxGeometry(8.8,0.3,6.8),terraDark);
+loungeRoof.position.set(AX-2,TOP+3.6,-3);loungeRoof.castShadow=true;
+tower.add(loungeRoof);
+var pool2=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.35,6.5),poolMat);
+pool2.position.set(AX-5.5,TOP+0.95,3.8);
+tower.add(pool2);
+
+/* ---- casarão histórico na frente (Brás de Aguiar) ---- */
+var casarao=new THREE.Group();
+tower.add(casarao);
+var casMat=new THREE.MeshStandardMaterial({color:0xf0ece2,roughness:0.85});
+var casBody=new THREE.Mesh(new THREE.BoxGeometry(14,7,10),casMat);
+casBody.position.set(2,3.5,21);casBody.castShadow=true;casBody.receiveShadow=true;
+casarao.add(casBody);
+var casCornice=new THREE.Mesh(new THREE.BoxGeometry(14.8,0.55,10.8),casMat);
+casCornice.position.set(2,7.2,21);casCornice.castShadow=true;
+casarao.add(casCornice);
+var roofMat=new THREE.MeshStandardMaterial({color:0x6a6560,roughness:0.9});
+var roofL=new THREE.Mesh(new THREE.BoxGeometry(7.8,0.28,10.9),roofMat);
+roofL.rotation.z=0.42;roofL.position.set(-1.4,8.6,21);roofL.castShadow=true;
+casarao.add(roofL);
+var roofR=new THREE.Mesh(new THREE.BoxGeometry(7.8,0.28,10.9),roofMat);
+roofR.rotation.z=-0.42;roofR.position.set(5.4,8.6,21);roofR.castShadow=true;
+casarao.add(roofR);
+var winMat=new THREE.MeshStandardMaterial({color:0x35404a,roughness:0.4});
+for(var w=0;w<5;w++){
+  var cw=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.3,0.12),winMat);
+  cw.position.set(-3.2+w*2.6,4.6,26.07);
+  casarao.add(cw);
+  var cw2=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.3,0.12),winMat);
+  cw2.position.set(-3.2+w*2.6,1.6,26.07);
+  casarao.add(cw2);
+}
+/* jardim do casarão */
+[[-6,27.5],[10,27.5]].forEach(function(p){
+  var h=new THREE.Mesh(new THREE.BoxGeometry(5,1,2.4),greenB);
+  h.position.set(p[0],0.8,p[1]);h.castShadow=true;casarao.add(h);
+});
+
+/* destaque do pavimento selecionado */
+var hiMat=new THREE.MeshBasicMaterial({color:0xffac6a,transparent:true,opacity:0,depthWrite:false});
+var hiBox=new THREE.Mesh(new THREE.BoxGeometry(AW+2.2,FLOOR_H-0.2,AD+2.2),hiMat);
+hiBox.renderOrder=3;
+scene.add(hiBox);
+var hiEdgeMat=new THREE.LineBasicMaterial({color:0xffac6a,transparent:true,opacity:0});
+var hiEdges=new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(AW+2.3,FLOOR_H-0.1,AD+2.3)),hiEdgeMat);
+hiEdges.renderOrder=4;
+scene.add(hiEdges);
+
+/* ============================================================
+   APARTAMENTO (interior do volume A)
+============================================================ */
+var apt=new THREE.Group();
+apt.visible=false;
+scene.add(apt);
+function M(geo,color,opts){
+  var p=Object.assign({color:color,roughness:0.75},opts||{});
+  var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(p));
+  apt.add(m);return m;
+}
+/* piso e forro */
+M(new THREE.BoxGeometry(AW-0.8,0.14,AD-0.8),0x8a6245,{roughness:0.5}).position.set(AX,0.6,0);
+M(new THREE.BoxGeometry(AW-0.8,0.1,AD-0.8),0xe8e2d4).position.set(AX,2.72,0);
+/* parede da área íntima (leste) */
+M(new THREE.BoxGeometry(0.16,2.2,10),0xece6da).position.set(4.35,1.7,-2.5);
+/* tapete */
+M(new THREE.BoxGeometry(5.8,0.06,4.2),0xb09c84).position.set(-6.4,0.7,-1.4);
+/* sofá voltado para a vista (oeste) */
+M(new THREE.BoxGeometry(1.5,0.52,4.2),0xd8cbb8).position.set(-5.5,0.95,-1.6);
+M(new THREE.BoxGeometry(0.5,0.64,4.2),0xcfc0aa).position.set(-4.82,1.42,-1.6);
+/* mesa de centro */
+M(new THREE.BoxGeometry(0.9,0.36,1.7),0x4a382a,{roughness:0.4}).position.set(-7.6,0.86,-1.6);
+/* mesa de jantar */
+M(new THREE.BoxGeometry(2.6,0.09,1.15),0x5a4432,{roughness:0.4}).position.set(1.3,1.24,4.2);
+[[0.2,3.75],[2.4,3.75],[0.2,4.65],[2.4,4.65]].forEach(function(p){
+  M(new THREE.BoxGeometry(0.09,0.56,0.09),0x3a2c20).position.set(p[0],0.96,p[1]);
+});
+[[0.4,3.1],[1.3,3.1],[2.2,3.1],[0.4,5.3],[1.3,5.3],[2.2,5.3]].forEach(function(p){
+  M(new THREE.BoxGeometry(0.44,0.5,0.44),0xc9b89e).position.set(p[0],0.94,p[1]);
+});
+/* ilha de cozinha + banquetas */
+M(new THREE.BoxGeometry(2.9,0.92,1.05),0xe2ddd2).position.set(1.9,1.14,-5.0);
+M(new THREE.BoxGeometry(3.1,0.07,1.25),0x3a332c,{roughness:0.3}).position.set(1.9,1.63,-5.0);
+M(new THREE.CylinderGeometry(0.23,0.23,0.6,14),0x7a6a52).position.set(1.2,0.98,-3.9);
+M(new THREE.CylinderGeometry(0.23,0.23,0.6,14),0x7a6a52).position.set(2.6,0.98,-3.9);
+/* armários (parede norte) */
+M(new THREE.BoxGeometry(6,2.2,0.35),0xded8ca).position.set(1.4,1.78,-7.7);
+/* pendentes sobre a ilha */
+var pend1=M(new THREE.SphereGeometry(0.13,12,10),0x3a332c,{emissive:new THREE.Color(0xffd9a8),emissiveIntensity:0});
+pend1.position.set(1.4,2.3,-5.0);
+var pend2=M(new THREE.SphereGeometry(0.13,12,10),0x3a332c,{emissive:new THREE.Color(0xffd9a8),emissiveIntensity:0});
+pend2.position.set(2.4,2.3,-5.0);
+/* planta no canto */
+M(new THREE.CylinderGeometry(0.3,0.38,0.52,12),0x8a5a42).position.set(-9.4,0.94,-6.2);
+M(new THREE.IcosahedronGeometry(0.78,1),0x2d4f35).position.set(-9.4,1.86,-6.2);
+/* luminária de piso */
+M(new THREE.CylinderGeometry(0.03,0.03,1.5,8),0x3a332c).position.set(-4.8,1.38,2.6);
+M(new THREE.ConeGeometry(0.3,0.4,12,1,true),0xd8cbb8).position.set(-4.8,2.18,2.6);
+
+/* ============================================================
+   NAZARÉ — casarões, prédios e mangueiras
+============================================================ */
+var cityTex=windowTexture(10,24,0.4,mulberry(42));
+var cityMats=[], cityRand=mulberry(2026);
+var towerCols=[0x8a8276,0x9a9288,0x75706a,0xa39a8c];
+var casCols=[0xe8e0d0,0xd9cfc0,0xcfd5c8,0xe2d6c2];
+var roofTileMat=new THREE.MeshStandardMaterial({color:0x96604a,roughness:0.9});
+for(var gx=0;gx<11;gx++){
+  for(var gz=0;gz<14;gz++){
+    var x=-70+gx*25+(cityRand()-0.5)*8;
+    var z=-175+gz*27+(cityRand()-0.5)*9;
+    if(Math.abs(x)<45&&Math.abs(z)<46)continue;   /* quarteirão da torre */
+    if(x<-80)continue;
+    if(cityRand()<0.14)continue;
+    var near=Math.max(Math.abs(x),Math.abs(z))<100;
+    var isCas=near?cityRand()<0.7:cityRand()<0.25;
+    var w=9+cityRand()*6, d=9+cityRand()*6, h;
+    if(isCas){
+      h=4.5+cityRand()*3.5;
+      var cmat=new THREE.MeshStandardMaterial({color:casCols[Math.floor(cityRand()*casCols.length)],roughness:0.9});
+      var cb=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cmat);
+      cb.position.set(x,h/2,z);cb.castShadow=true;cb.receiveShadow=true;
+      scene.add(cb);
+      var rt=new THREE.Mesh(new THREE.BoxGeometry(w+0.7,0.5,d+0.7),roofTileMat);
+      rt.position.set(x,h+0.25,z);rt.castShadow=true;
+      scene.add(rt);
+    }else{
+      h=near?8+Math.pow(cityRand(),2)*20:10+Math.pow(cityRand(),2)*58;
+      var pm=new THREE.MeshStandardMaterial({
+        color:towerCols[Math.floor(cityRand()*towerCols.length)],
+        roughness:0.88,
+        emissive:new THREE.Color(0xffb366),emissiveIntensity:0,emissiveMap:cityTex
+      });
+      var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),pm);
+      b.position.set(x,h/2,z);
+      b.castShadow=true;b.receiveShadow=true;
+      scene.add(b);
+      cityMats.push({mat:pm,base:0.2+cityRand()*0.8});
+    }
+  }
+}
+/* mangueiras — as da Brás em fileira, o resto espalhado */
+var trunkMat=new THREE.MeshStandardMaterial({color:0x5a4332,roughness:0.95});
+var leafMat=new THREE.MeshStandardMaterial({color:0x2d4f35,roughness:0.95});
+var leafMat2=new THREE.MeshStandardMaterial({color:0x3a5c40,roughness:0.95});
+var treeRand=mulberry(99);
+function tree(x,z,s){
+  var t=new THREE.Mesh(new THREE.CylinderGeometry(0.28*s,0.4*s,2.6*s,8),trunkMat);
+  t.position.set(x,1.3*s,z);t.castShadow=true;scene.add(t);
+  var c=new THREE.Mesh(new THREE.SphereGeometry(3.1*s,10,8),treeRand()<0.5?leafMat:leafMat2);
+  c.scale.y=0.6;c.position.set(x,3.4*s,z);c.castShadow=true;scene.add(c);
+}
+var ti;
+for(ti=0;ti<12;ti++){tree(-66+ti*12+(treeRand()-0.5)*3,29+(treeRand()-0.5)*1.5,1.1+treeRand()*0.5);}
+for(ti=0;ti<12;ti++){tree(-60+ti*12+(treeRand()-0.5)*3,43+(treeRand()-0.5)*1.5,1.0+treeRand()*0.5);}
+for(ti=0;ti<26;ti++){
+  var tx=-75+treeRand()*220, tz=-170+treeRand()*330;
+  if(Math.abs(tx)<42&&Math.abs(tz)<44)continue;
+  tree(tx,tz,0.8+treeRand()*0.8);
+}
+
+/* ============================================================
+   CÂMERA POR KEYFRAMES
+============================================================ */
+var KF=[
+  {t:0.00, p:function(){return[230,105,275];},    l:function(){return[0,45,0];},          fov:52},
+  {t:0.13, p:function(){return[85,16,150];},      l:function(){return[0,52,0];},          fov:50},
+  {t:0.21, p:function(){return[28,8,66];},        l:function(){return[3,62,6];},          fov:47},
+  {t:0.33, p:function(){return[36,84,74];},       l:function(){return[0,58,0];},          fov:47},
+  {t:0.42, p:function(){return[82,62,118];},      l:function(){return[0,47,0];},          fov:46},
+  {t:0.505,p:function(e){return[14,e+1.4,30];},   l:function(e){return[-3,e-0.2,0];},     fov:50},
+  {t:0.575,p:function(e){return[-0.5,e,5.5];},    l:function(e){return[-7,e-0.2,-2];},    fov:57},
+  {t:0.68, p:function(e){return[-4,e,1.2];},      l:function(e){return[-12,e-0.25,0.5];}, fov:57},
+  {t:0.80, p:function(e){return[-8.9,e,0.7];},    l:function(e){return[-85,e-7,8];},      fov:54},
+  {t:0.88, p:function(e){return[-9.6,e,0.7];},    l:function(e){return[-130,e-11,-16];},  fov:52},
+  {t:1.00, p:function(){return[-150,78,185];},    l:function(){return[0,50,0];},          fov:48}
+];
+var vA=new THREE.Vector3(),vB=new THREE.Vector3(),vP=new THREE.Vector3(),vL=new THREE.Vector3();
+function rig(t){
+  var eye=fyCur+1.62;
+  t=clamp(t,0,1);
+  var i=0;
+  while(i<KF.length-2&&t>KF[i+1].t)i++;
+  var a=KF[i],b=KF[i+1];
+  var u=clamp((t-a.t)/(b.t-a.t),0,1);
+  u=u*u*(3-2*u);
+  var pa=a.p(eye),pb=b.p(eye),la=a.l(eye),lb=b.l(eye);
+  vA.fromArray(pa);vB.fromArray(pb);vP.lerpVectors(vA,vB,u);
+  vA.fromArray(la);vB.fromArray(lb);vL.lerpVectors(vA,vB,u);
+  camera.position.copy(vP);
+  camera.lookAt(vL);
+  var fov=lerp(a.fov,b.fov,u);
+  if(camera.aspect<0.8)fov+=7;
+  camera.fov=fov;
+  camera.updateProjectionMatrix();
+}
+
+/* ============================================================
+   DIA → NOITE
+============================================================ */
+var C=function(h){return new THREE.Color(h);};
+var PAL={
+  skyTop:[C(0x86b7dd),C(0x44538a),C(0x0a1322)],
+  skyBot:[C(0xcfe0ea),C(0xf29a5e),C(0x16233a)],
+  hemiSky:[C(0xbcd4e8),C(0xa08aa8),C(0x26354e)],
+  hemiGnd:[C(0x5a4f41),C(0x403430),C(0x101820)],
+  sunCol:[C(0xffe2b0),C(0xff9552),C(0x5a6e9a)],
+  water:[C(0x23405c),C(0x2c3f5e),C(0x0c1626)]
+};
+function lerp3(arr,ph,target){
+  if(ph<0.5){target.copy(arr[0]).lerp(arr[1],ph*2);}
+  else{target.copy(arr[1]).lerp(arr[2],(ph-0.5)*2);}
+}
+function updateDayNight(t){
+  var ph=sstep(0.12,0.92,t);
+  var nightF=sstep(0.52,0.95,t);
+
+  lerp3(PAL.skyTop,ph,skyUni.top.value);
+  lerp3(PAL.skyBot,ph,skyUni.bottom.value);
+  scene.fog.color.copy(skyUni.bottom.value);
+
+  lerp3(PAL.hemiSky,ph,hemi.color);
+  lerp3(PAL.hemiGnd,ph,hemi.groundColor);
+  hemi.intensity=lerp(0.75,0.42,nightF);
+
+  lerp3(PAL.sunCol,ph,sunLight.color);
+  sunLight.intensity=lerp(lerp(1.15,0.95,ph*2>1?1:ph*2),0.07,nightF);
+
+  lerp3(PAL.water,ph,waterMat.color);
+  ambient.intensity=lerp(0.35,0.2,nightF);
+
+  var elev=lerp(0.62,-0.13,sstep(0,0.88,t));
+  var sx=-Math.cos(elev),sy=Math.sin(elev);
+  sun.position.set(sx*480,sy*480+8,-30);
+  sunLight.position.set(sx*230,Math.max(sy*230,16),-18);
+  var low=sstep(0.5,0.85,t);
+  sun.scale.setScalar(150+110*low);
+  sunMat.opacity=1-sstep(0.865,0.93,t);
+  sunStripMat.opacity=0.5*sstep(0.42,0.72,t)*(1-sstep(0.84,0.92,t));
+
+  starMat.opacity=nightF*0.9;
+  return nightF;
+}
+
+/* ============================================================
+   UI / LEGENDAS
+============================================================ */
+var caps=[].slice.call(document.querySelectorAll('.caption')).map(function(el){
+  return{el:el,s:parseFloat(el.dataset.start),e:parseFloat(el.dataset.end),
+         center:el.id==='cap-title'||el.id==='cap-end'};
+});
+var capEnd=document.getElementById('cap-end');
+var ruler=document.getElementById('ruler');
+var hint=document.getElementById('hint');
+var hintGone=false;
+
+var CH=[
+  {l:'Chegada',t:0.02},{l:'Fachada',t:0.23},{l:'Pavimentos',t:0.40},
+  {l:'Living',t:0.60},{l:'Vista',t:0.80},{l:'Noite',t:0.985}
+];
+var maxScroll=1;
+var chWrap=document.getElementById('chapters');
+var chBtns=CH.map(function(c){
+  var b=document.createElement('button');
+  b.innerHTML='<span class="dot"></span><span class="lbl">'+c.l+'</span>';
+  b.setAttribute('aria-label','Ir para: '+c.l);
+  b.addEventListener('click',function(){
+    window.scrollTo({top:c.t*maxScroll,behavior:reduced?'auto':'smooth'});
+  });
+  chWrap.appendChild(b);
+  return b;
+});
+var chCuts=[0,0.155,0.33,0.52,0.72,0.9];
+
+var floorsWrap=document.getElementById('floors');
+var floorBtns=[];
+for(var fl=1;fl<=N_FLOORS;fl++){
+  (function(n){
+    var b=document.createElement('button');
+    b.textContent=n;
+    b.setAttribute('aria-label','Selecionar '+n+'º pavimento');
+    b.addEventListener('click',function(){setFloor(n);});
+    floorsWrap.appendChild(b);
+    floorBtns.push(b);
+  })(fl);
+}
+function fmt(v){return v.toFixed(1).replace('.',',');}
+function updateFloorTexts(){
+  [].slice.call(document.querySelectorAll('.floor-ord')).forEach(function(s){s.textContent=selFloor+'º';});
+  [].slice.call(document.querySelectorAll('.floor-h')).forEach(function(s){s.textContent=fmt(floorBaseY(selFloor));});
+  floorBtns.forEach(function(b,i){b.classList.toggle('on',i+1===selFloor);});
+}
+function setFloor(n){
+  selFloor=n;
+  fyTarget=floorBaseY(n);
+  updateFloorTexts();
+}
+updateFloorTexts();
+
+/* ---- renders oficiais: card por capítulo + lightbox ---- */
+var RENDERS=[
+  {f:'img/fachada-01.webp',   n:'Fachada'},
+  {f:'img/fachada-02.webp',   n:'Fachada vista da rua'},
+  {f:'img/fachada-03.webp',   n:'A torre e o casarão'},
+  {f:'img/fotomontagem.webp', n:'Fotomontagem aérea em Nazaré'},
+  {f:'img/casarao.webp',      n:'Casarão da entrada'},
+  {f:'img/living-01.webp',    n:'Living do 102 m²'},
+  {f:'img/living-02.webp',    n:'Living do 102 m², outro ângulo'},
+  {f:'img/suite.webp',        n:'Suíte do 102 m²'},
+  {f:'img/piscinas.webp',     n:'Piscinas do pavimento de lazer'},
+  {f:'img/rooftop-dia.webp',  n:'Rooftop'},
+  {f:'img/rooftop-noite.webp',n:'Rooftop à noite'}
+];
+var CARD_MAP=[
+  {s:0.02,e:0.115,i:1},
+  {s:0.17,e:0.315,i:0},
+  {s:0.35,e:0.485,i:3},
+  {s:0.545,e:0.70,i:5},
+  {s:0.745,e:0.875,i:9},
+  {s:0.915,e:1.01,i:10}
+];
+var rcEl=document.getElementById('renderCard');
+var rcImg=document.getElementById('rc-img');
+var rcName=document.getElementById('rc-name');
+var rcIdx=-1;
+var lb=document.getElementById('lightbox');
+var lbImg=document.getElementById('lb-img');
+var lbCap=document.getElementById('lb-cap');
+var lbIdx=0;
+function showLB(i){
+  lbIdx=(i+RENDERS.length)%RENDERS.length;
+  var r=RENDERS[lbIdx];
+  lbImg.src=r.f;
+  lbImg.alt=r.n;
+  lbCap.textContent=r.n+' — imagem de divulgação (Leal Moreira / MMI Incorporações)';
+}
+function openLB(i){
+  showLB(i);
+  lb.classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeLB(){
+  lb.classList.remove('open');
+  document.body.style.overflow='';
+}
+rcEl.addEventListener('click',function(){if(rcIdx>=0)openLB(rcIdx);});
+document.getElementById('lb-close').addEventListener('click',closeLB);
+document.getElementById('lb-prev').addEventListener('click',function(){showLB(lbIdx-1);});
+document.getElementById('lb-next').addEventListener('click',function(){showLB(lbIdx+1);});
+lb.addEventListener('click',function(e){if(e.target===lb)closeLB();});
+document.addEventListener('keydown',function(e){
+  if(!lb.classList.contains('open'))return;
+  if(e.key==='Escape')closeLB();
+  else if(e.key==='ArrowLeft')showLB(lbIdx-1);
+  else if(e.key==='ArrowRight')showLB(lbIdx+1);
+});
+
+var toast=document.getElementById('toast'),toastTimer=null;
+document.getElementById('cta').addEventListener('click',function(){
+  toast.textContent='Protótipo — este botão levaria ao formulário ou WhatsApp de vendas.';
+  toast.classList.add('show');
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){toast.classList.remove('show');},3400);
+});
+
+function updateUI(t){
+  caps.forEach(function(c){
+    var o=fadeWin(t,c.s,c.e);
+    c.el.style.opacity=o;
+    c.el.style.visibility=o>0.01?'visible':'hidden';
+    if(!c.center)c.el.style.transform='translateY('+((1-o)*14)+'px)';
+  });
+  capEnd.style.pointerEvents=fadeWin(t,0.915,1.01)>0.5?'auto':'none';
+
+  var rw=fadeWin(t,0.315,0.92,0.04);
+  ruler.style.opacity=rw;
+  ruler.style.visibility=rw>0.01?'visible':'hidden';
+  ruler.style.pointerEvents=rw>0.4?'auto':'none';
+
+  /* card de render do capítulo atual */
+  var co=0,cidx=-1;
+  for(var m=0;m<CARD_MAP.length;m++){
+    var w2=fadeWin(t,CARD_MAP[m].s,CARD_MAP[m].e);
+    if(w2>co){co=w2;cidx=CARD_MAP[m].i;}
+  }
+  if(cidx>=0&&cidx!==rcIdx){
+    rcIdx=cidx;
+    rcImg.src=RENDERS[cidx].f;
+    rcImg.alt=RENDERS[cidx].n;
+    rcName.textContent=RENDERS[cidx].n;
+  }
+  rcEl.style.opacity=co;
+  rcEl.style.visibility=co>0.01?'visible':'hidden';
+  rcEl.style.pointerEvents=co>0.4?'auto':'none';
+
+  var ci=0;
+  for(var i=chCuts.length-1;i>=0;i--){if(t>=chCuts[i]){ci=i;break;}}
+  chBtns.forEach(function(b,i){b.classList.toggle('on',i===ci);});
+
+  if(!hintGone&&t>0.012){hintGone=true;hint.style.opacity=0;hint.style.pointerEvents='none';}
+}
+
+/* ============================================================
+   SCROLL + LOOP
+============================================================ */
+var targetP=0,prog=0;
+function measure(){
+  maxScroll=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
+}
+function onScroll(){
+  measure();
+  targetP=clamp((window.scrollY||window.pageYOffset||0)/maxScroll,0,1);
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+window.addEventListener('resize',function(){
+  renderer.setSize(window.innerWidth,window.innerHeight,false);
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  measure();
+});
+renderer.setSize(window.innerWidth,window.innerHeight,false);
+camera.aspect=window.innerWidth/window.innerHeight;
+camera.updateProjectionMatrix();
+measure();
+onScroll();
+
+function animate(now){
+  requestAnimationFrame(animate);
+  var k=reduced?1:0.075;
+  prog+=(targetP-prog)*k;
+  if(Math.abs(targetP-prog)<0.00004)prog=targetP;
+  var k2=reduced?1:0.08;
+  fyCur+=(fyTarget-fyCur)*k2;
+
+  var t=prog;
+  var nightF=updateDayNight(t);
+
+  apt.position.y=fyCur;
+  apt.visible=t>0.40;
+  hiBox.position.set(AX,fyCur+FLOOR_H/2+0.18,0);
+  hiEdges.position.copy(hiBox.position);
+  roomLight.position.set(AX,fyCur+2.4,0);
+
+  var pulse=(Math.sin(now*0.004)+1)/2;
+  var hw=fadeWin(t,0.33,0.52,0.045);
+  hiMat.opacity=hw*(0.08+pulse*0.08);
+  hiEdgeMat.opacity=hw*0.85;
+
+  var xw=fadeWin(t,0.335,0.50,0.05);
+  var enter=sstep(0.49,0.545,t)*(1-sstep(0.9,0.96,t));
+  var selBoost=hw*0.5;
+  for(var i=0;i<floorGlass.length;i++){
+    var fg=floorGlass[i];
+    var op=0.55-0.38*xw;
+    if(i+1===selFloor)op*=(1-0.96*enter);
+    fg.mat.opacity=op;
+    fg.mat.emissiveIntensity=nightF*(0.35+fg.base*0.85)+(i+1===selFloor?selBoost:0);
+  }
+  for(var j=0;j<cityMats.length;j++){
+    cityMats[j].mat.emissiveIntensity=nightF*(0.25+cityMats[j].base*0.9);
+  }
+  slatMat.emissiveIntensity=nightF*0.5;
+  loungeMat.emissiveIntensity=0.25+nightF*1.5;
+  poolMat.emissiveIntensity=0.18+nightF*0.5;
+
+  var inside=sstep(0.47,0.56,t);
+  roomLight.intensity=inside*(0.5+nightF*1.7);
+  pend1.material.emissiveIntensity=inside*(0.3+nightF*1.4);
+  pend2.material.emissiveIntensity=pend1.material.emissiveIntensity;
+
+  rig(t);
+  updateUI(t);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Braz Tower — tour completo em vídeo por scroll (não oficial)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prata&family=Sora:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#f4efe6;
+    --ink-dim:rgba(244,239,230,.68);
+    --panel:rgba(10,13,20,.6);
+    --line:rgba(244,239,230,.22);
+    --amber:#ffac6a;
+    --amber-deep:#2a1606;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Sora',system-ui,sans-serif;background:#0e131d;color:var(--ink)}
+  #scroll-space{height:1000vh}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #vignette{
+    position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center,transparent 60%,rgba(8,8,10,.38) 100%);
+  }
+
+  .brand{position:fixed;top:24px;left:28px;z-index:20;line-height:1.3}
+  .brand .name{font-family:'Prata',serif;font-size:18px}
+  .brand .tag{font-size:11px;font-weight:300;color:var(--ink-dim);margin-top:2px}
+
+  #loader{
+    position:fixed;inset:0;z-index:40;display:grid;place-items:center;
+    background:#0e131d;transition:opacity .5s;text-align:center;
+  }
+  #loader .big{font-family:'Prata',serif;font-size:32px;margin-bottom:10px}
+  #loader .pct{font-size:13px;font-weight:300;color:var(--ink-dim)}
+  #loader.hide{opacity:0;pointer-events:none}
+
+  .caption{
+    position:fixed;z-index:15;max-width:380px;
+    padding:20px 26px;
+    background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border-left:2px solid var(--amber);
+    border-radius:0 10px 10px 0;
+    opacity:0;visibility:hidden;pointer-events:none;
+    will-change:opacity,transform;
+  }
+  .caption h2{
+    font-family:'Prata',serif;font-weight:400;
+    font-size:clamp(21px,2.3vw,26px);line-height:1.28;margin-bottom:9px;
+  }
+  .caption p{font-size:13.5px;font-weight:300;line-height:1.62;color:var(--ink-dim)}
+  .caption p b{font-weight:500;color:var(--ink)}
+  .pos-left{left:5vw;bottom:13vh}
+  .pos-right{right:6vw;bottom:15vh}
+
+  #cap-title{
+    left:50%;top:44%;transform:translate(-50%,-50%);
+    background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+    text-align:center;max-width:none;padding:0;
+  }
+  #cap-title h1{
+    font-family:'Prata',serif;font-weight:400;
+    font-size:clamp(36px,6.4vw,76px);line-height:1.08;
+    text-shadow:0 2px 40px rgba(8,8,10,.6);
+  }
+  #cap-title .place{font-size:15px;font-weight:300;margin-top:13px}
+  #cap-title .lead{font-size:12.5px;font-weight:300;margin-top:6px;color:var(--ink-dim)}
+
+  #cap-end{
+    left:50%;top:50%;transform:translate(-50%,-50%);
+    background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+    text-align:center;max-width:540px;padding:0 10px;
+  }
+  #cap-end h2{font-size:clamp(28px,4.2vw,44px)}
+  #cap-end p{margin-bottom:20px}
+  #cta{
+    pointer-events:auto;cursor:pointer;
+    font-family:'Sora',sans-serif;font-size:15px;font-weight:500;
+    color:var(--amber-deep);background:var(--amber);
+    border:none;border-radius:999px;padding:13px 32px;
+    transition:transform .18s ease,box-shadow .18s ease;
+  }
+  #cta:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,172,106,.35)}
+  #cta:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  .proto-note{font-size:10.5px;font-weight:300;color:var(--ink-dim);margin-top:15px;line-height:1.6}
+
+  #chapters{
+    position:fixed;left:28px;top:50%;transform:translateY(-50%);
+    z-index:18;display:flex;flex-direction:column;gap:17px;
+  }
+  #chapters button{display:flex;align-items:center;gap:10px;background:none;border:none;cursor:pointer;padding:2px}
+  #chapters .dot{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .2s,transform .2s;flex:none}
+  #chapters .lbl{
+    font-size:11.5px;font-weight:300;color:var(--ink-dim);
+    opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .2s;
+  }
+  #chapters button:hover .lbl,#chapters button.on .lbl{opacity:1;transform:none}
+  #chapters button.on .dot{background:var(--amber);transform:scale(1.5)}
+  #chapters button:focus-visible{outline:1.5px solid var(--amber);outline-offset:2px;border-radius:4px}
+
+  #hint{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);z-index:16;text-align:center;transition:opacity .5s}
+  #hint .txt{font-size:12.5px;font-weight:300;color:var(--ink-dim)}
+  #hint .chev{
+    width:15px;height:15px;margin:8px auto 0;
+    border-right:1.5px solid var(--ink-dim);border-bottom:1.5px solid var(--ink-dim);
+    transform:rotate(45deg);animation:drop 1.8s ease-in-out infinite;
+  }
+  @keyframes drop{0%,100%{transform:translateY(0) rotate(45deg);opacity:.9}50%{transform:translateY(7px) rotate(45deg);opacity:.35}}
+  @media (prefers-reduced-motion:reduce){#hint .chev{animation:none}}
+
+  #bar{position:fixed;left:0;bottom:0;height:3px;width:0;z-index:16;background:var(--amber)}
+
+  #buf{
+    position:fixed;right:24px;bottom:18px;z-index:16;
+    font-size:11px;font-weight:300;color:var(--ink-dim);
+    opacity:0;transition:opacity .3s;
+  }
+  #buf.on{opacity:1}
+  #buf .d{display:inline-block;animation:bl 1.2s infinite}
+  #buf .d:nth-child(2){animation-delay:.2s}
+  #buf .d:nth-child(3){animation-delay:.4s}
+  @keyframes bl{0%,100%{opacity:.25}50%{opacity:1}}
+
+  #toast{
+    position:fixed;bottom:34px;left:50%;transform:translate(-50%,16px);
+    z-index:45;background:var(--panel);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:12px;
+    padding:14px 22px;font-size:13px;font-weight:300;max-width:88vw;
+    opacity:0;visibility:hidden;transition:opacity .3s,transform .3s;
+  }
+  #toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+  @media (max-width:768px){
+    .brand{top:16px;left:16px}
+    .brand .name{font-size:16px}
+    #chapters{left:13px;gap:14px}
+    #chapters .lbl{display:none}
+    .caption{left:16px;right:16px;bottom:72px;max-width:none;padding:15px 18px}
+    .pos-left,.pos-right{left:16px;right:16px;bottom:72px}
+    .caption h2{font-size:19px}
+    .caption p{font-size:12.5px}
+    #cap-title{left:50%;right:auto;bottom:auto;width:88vw}
+    #cap-end{left:50%;right:auto;bottom:auto;width:90vw}
+    #hint{bottom:18px}
+  }
+</style>
+</head>
+<body>
+
+<div id="scroll-space"></div>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<header class="brand">
+  <div class="name">Braz Tower Residence</div>
+  <div class="tag">tour em vídeo — protótipo não oficial</div>
+</header>
+
+<nav id="chapters" aria-label="Capítulos do tour"></nav>
+
+<div id="loader"><div><div class="big">Braz Tower</div><div class="pct">carregando <span id="pctN">0</span>%</div></div></div>
+
+<section class="caption" id="cap-title" data-start="0.005" data-end="0.12">
+  <h1>Braz Tower Residence</h1>
+  <div class="place">Av. Brás de Aguiar — Nazaré, Belém</div>
+  <div class="lead">Tour em vídeo guiado pelo seu scroll</div>
+</section>
+
+<section class="caption pos-left" data-start="0.19" data-end="0.315">
+  <h2>Um home boutique na Brás de Aguiar</h2>
+  <p>Studios de <b>30 a 45 m²</b>, apartamentos Concept com ofurô de <b>81 a 95 m²</b> e unidades de <b>102 m² com três suítes</b> — com o casarão histórico preservado na entrada.</p>
+</section>
+
+<section class="caption pos-left" data-start="0.355" data-end="0.48">
+  <h2>Do embasamento ao rooftop</h2>
+  <p>A torre inteira em um olhar. No produto final, este capítulo abre a <b>seleção interativa de pavimento</b> — altura, luz e vista mudando com o andar, como no protótipo 3D.</p>
+</section>
+
+<section class="caption pos-left" data-start="0.52" data-end="0.65">
+  <h2>Living do tipo de 102 m²</h2>
+  <p>A maior tipologia da torre, com <b>três suítes</b> e interiores assinados por Natalia Jacob.</p>
+</section>
+
+<section class="caption pos-right" data-start="0.69" data-end="0.815">
+  <h2>O fim de tarde sobre Nazaré</h2>
+  <p>Telhados, mangueiras e a <b>baía no horizonte</b> — a vista aberta do rooftop.</p>
+</section>
+
+<section class="caption" id="cap-end" data-start="0.87" data-end="1.01">
+  <h2>Anoitece na Braz</h2>
+  <p>Lounge e restaurante no rooftop — e a torre acesa sobre o bairro. Fim do tour, começo da conversa.</p>
+  <button id="cta">Agendar visita</button>
+  <div class="proto-note">Protótipo demonstrativo não oficial, sem vínculo com a Leal Moreira ou a MMI Incorporações.<br>Clipes gerados com IA (Seedance 2.5 via Higgsfield) a partir de imagens públicas de divulgação © Leal Moreira / MMI.</div>
+</section>
+
+<div id="hint"><div class="txt">Role para percorrer o tour</div><div class="chev"></div></div>
+<div id="bar"></div>
+<div id="buf">carregando capítulo <span class="d">•</span><span class="d">•</span><span class="d">•</span></div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- capítulos: sprites de 10 quadros ---------- */
+var CH=[
+  {id:'Chegada',   dir:'v/cap1/', frames:80, fw:1920, fh:1080, t0:0.000, t1:0.170},
+  {id:'Fachada',   dir:'v/cap2/', frames:80, fw:1280, fh:720, t0:0.170, t1:0.335},
+  {id:'Pavimentos',dir:'v/cap3/', frames:60, fw:1920, fh:1080, t0:0.335, t1:0.500},
+  {id:'Living',    dir:'v/cap4/', frames:80, fw:1920, fh:1080, t0:0.500, t1:0.670},
+  {id:'Vista',     dir:'v/cap5/', frames:60, fw:1920, fh:1080, t0:0.670, t1:0.835},
+  {id:'Noite',     dir:'v/cap6/', frames:80, fw:1920, fh:1080, t0:0.835, t1:1.000}
+];
+CH.forEach(function(c){
+  c.nS=Math.ceil(c.frames/10);
+  c.sp=new Array(c.nS);c.ok=new Array(c.nS);
+  c.started=false;c.next=0;c.loaded=0;
+});
+function pad2(n){return (n<10?'0':'')+n;}
+function pump(c){
+  if(c.next>=c.nS)return;
+  var i=c.next++;
+  var im=new Image();
+  im.decoding='async';
+  im.onload=function(){c.ok[i]=true;c.loaded++;onLoadTick();pump(c);};
+  im.onerror=function(){c.loaded++;onLoadTick();pump(c);};
+  im.src=c.dir+'s_'+pad2(i+1)+'.webp';
+  c.sp[i]=im;
+}
+function ensure(ci){
+  if(ci<0||ci>5)return;
+  var c=CH[ci];
+  if(c.started)return;
+  c.started=true;
+  for(var w=0;w<3;w++)pump(c);
+}
+
+/* ---------- canvas ---------- */
+var canvas=document.getElementById('scene');
+var ctx=canvas.getContext('2d');
+var dpr=Math.min(window.devicePixelRatio||1,2);
+function resize(){
+  canvas.width=Math.round(window.innerWidth*dpr);
+  canvas.height=Math.round(window.innerHeight*dpr);
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+}
+window.addEventListener('resize',resize);
+resize();
+
+/* ---------- loader inicial ---------- */
+var loader=document.getElementById('loader');
+var pctEl=document.getElementById('pctN');
+var released=false;
+function onLoadTick(){
+  if(released)return;
+  var c=CH[0];
+  var pct=Math.min(100,Math.round(c.loaded/3*100));
+  pctEl.textContent=pct;
+  if(c.ok[0]&&c.ok[1]&&c.ok[2]){
+    released=true;
+    loader.classList.add('hide');
+  }
+}
+ensure(0);ensure(1);
+
+/* ---------- scroll ---------- */
+var reduced=false;
+try{reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+var target=0,prog=0,maxScroll=1;
+function measure(){maxScroll=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);}
+function onScroll(){
+  measure();
+  target=Math.min(1,Math.max(0,(window.scrollY||0)/maxScroll));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+measure();onScroll();
+
+/* ---------- UI ---------- */
+function sstep(a,b,v){var x=Math.min(1,Math.max(0,(v-a)/(b-a)));return x*x*(3-2*x);}
+function fadeWin(t,a,b,f){f=f||0.03;return Math.min(sstep(a,a+f,t),1-sstep(b-f,b,t));}
+
+var caps=[].slice.call(document.querySelectorAll('.caption')).map(function(el){
+  return{el:el,s:parseFloat(el.dataset.start),e:parseFloat(el.dataset.end),
+         center:el.id==='cap-title'||el.id==='cap-end'};
+});
+var capEnd=document.getElementById('cap-end');
+var hint=document.getElementById('hint'),hintGone=false;
+var bar=document.getElementById('bar');
+var buf=document.getElementById('buf');
+
+var chWrap=document.getElementById('chapters');
+var chBtns=CH.map(function(c,i){
+  var b=document.createElement('button');
+  b.innerHTML='<span class="dot"></span><span class="lbl">'+c.id+'</span>';
+  b.setAttribute('aria-label','Ir para: '+c.id);
+  var tt=c.t0+(c.t1-c.t0)*0.25;
+  if(i===0)tt=0.02;
+  if(i===5)tt=0.97;
+  b.addEventListener('click',function(){
+    window.scrollTo({top:tt*maxScroll,behavior:reduced?'auto':'smooth'});
+  });
+  chWrap.appendChild(b);
+  return b;
+});
+
+var toast=document.getElementById('toast'),toastTimer=null;
+document.getElementById('cta').addEventListener('click',function(){
+  toast.textContent='Protótipo — este botão levaria ao formulário ou WhatsApp de vendas.';
+  toast.classList.add('show');
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){toast.classList.remove('show');},3400);
+});
+
+/* ---------- desenho ---------- */
+function capAt(t){
+  for(var i=0;i<CH.length;i++){if(t<CH[i].t1)return i;}
+  return CH.length-1;
+}
+var lastDrawn=null;
+function draw(t){
+  var ci=capAt(t);
+  ensure(ci);ensure(ci+1);ensure(ci-1);
+  var c=CH[ci];
+  var local=(t-c.t0)/(c.t1-c.t0);
+  local=Math.min(1,Math.max(0,local));
+  var fi=Math.round(local*(c.frames-1));
+  var si=Math.floor(fi/10);
+  var sj=-1;
+  if(c.ok[si])sj=si;
+  else{
+    for(var d=1;d<c.nS;d++){
+      if(si-d>=0&&c.ok[si-d]){sj=si-d;break;}
+      if(si+d<c.nS&&c.ok[si+d]){sj=si+d;break;}
+    }
+  }
+  var waiting=(sj!==si);
+  if(sj<0){
+    buf.classList.add('on');
+    if(lastDrawn){blit(lastDrawn.c,lastDrawn.sj,lastDrawn.fi);}
+    return;
+  }
+  var fi2=Math.min(Math.max(fi,sj*10),Math.min(sj*10+9,c.frames-1));
+  blit(c,sj,fi2);
+  lastDrawn={c:c,sj:sj,fi:fi2};
+  buf.classList.toggle('on',waiting);
+}
+function blit(c,sj,fi){
+  var im=c.sp[sj];
+  if(!im)return;
+  var row=fi%10;
+  var cw=canvas.width,chh=canvas.height;
+  var ir=c.fw/c.fh,cr=cw/chh;
+  var dw,dh;
+  if(cr>ir){dw=cw;dh=cw/ir;}else{dh=chh;dw=chh*ir;}
+  ctx.drawImage(im,0,row*c.fh,c.fw,c.fh,(cw-dw)/2,(chh-dh)/2,dw,dh);
+}
+
+/* ---------- loop ---------- */
+function loop(){
+  requestAnimationFrame(loop);
+  var k=reduced?1:0.085;
+  prog+=(target-prog)*k;
+  if(Math.abs(target-prog)<0.0001)prog=target;
+  var t=prog;
+
+  draw(t);
+  bar.style.width=(t*100)+'%';
+  if(!hintGone&&target>0.008){hintGone=true;hint.style.opacity=0;}
+
+  caps.forEach(function(cp){
+    var o=fadeWin(t,cp.s,cp.e);
+    cp.el.style.opacity=o;
+    cp.el.style.visibility=o>0.01?'visible':'hidden';
+    if(!cp.center)cp.el.style.transform='translateY('+((1-o)*14)+'px)';
+  });
+  capEnd.style.pointerEvents=fadeWin(t,0.87,1.01)>0.5?'auto':'none';
+
+  var ci=capAt(t);
+  chBtns.forEach(function(b,i){b.classList.toggle('on',i===ci);});
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
