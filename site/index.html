@@ -335,12 +335,17 @@ window.addEventListener('pageshow',function(e){if(e.persisted)veil.classList.rem
    f2k/ 2560 nativo para telas com largura efetiva >= 2200px (1440p/4K).
    Se o aparelho nao sustentar o 2K (engasgos ou rede), rebaixa sozinho para
    f/ em tempo real; ?tier=2k ou ?tier=hd forca um tier para teste. */
-var qTier=(location.search.match(/[?&]tier=(2k|hd)/)||[])[1];
-var TIER=qTier==='2k'?'f2k/':qTier==='hd'?'f/':((window.innerWidth*(window.devicePixelRatio||1))>=2200?'f2k/':'f/');
-var TW=TIER==='f2k/'?2560:1920, TH=TIER==='f2k/'?1440:1080;
+var qTier=(location.search.match(/[?&]tier=(2k|hd|m)/)||[])[1];
+var effW=window.innerWidth*(window.devicePixelRatio||1);
+var TIER=qTier==='2k'?'f2k/':qTier==='hd'?'f/':qTier==='m'?'fm/':(effW>=2200?'f2k/':effW>=1400?'f/':'fm/');
+var TW=TIER==='f2k/'?2560:TIER==='f/'?1920:1280, TH=TIER==='f2k/'?1440:TIER==='f/'?1080:720;
+var MOBILE=TIER==='fm/';
+/* previa: o filme inteiro em 640px (~14MB) carrega primeiro; nunca falta quadro */
+var QDIR='fq/';
 /* fallback: host sem o tier 2K (ex.: demo) troca sozinho para f/ no primeiro 404 */
 function tierFallback(){
   if(TIER==='f/')return;
+  BM_FLUSH();
   TIER='f/';TW=1920;TH=1080;bmBudget();
   CH.forEach(function(c){
     c.dir='f/'+c.sub;c.fw=TW;c.fh=TH;
@@ -366,12 +371,25 @@ CH.forEach(function(c,idx){
   c.i=idx;c.dir=TIER+c.sub;c.fw=TW;c.fh=TH;
   c.im=new Array(c.frames);   /* Image por quadro */
   c.st=new Array(c.frames);   /* 0/undef: nada · 1: baixando · 2: decodificado */
+  c.qi=new Array(c.frames);   /* previa 640px */
+  c.qs=new Array(c.frames);
   c.f0=TOT;TOT+=c.frames;
 });
 var G=[];
 CH.forEach(function(c){for(var f=0;f<c.frames;f++)G.push({c:c,fi:f});});
 var curG=0,scrollDir=1,inflight=0,MAXREQ=6;
 function pad3(n){return (n<100?(n<10?'00':'0'):'')+n;}
+function startQ(c,fi){
+  c.qs[fi]=1;inflight++;
+  var im=new Image();
+  im.decoding='async';
+  im.onload=function(){
+    var fin=function(){c.qs[fi]=2;c.qi[fi]=im;inflight--;qIn--;qDone++;onLoadTick();pumpLoad();};
+    if(im.decode){im.decode().then(fin).catch(fin);}else fin();
+  };
+  im.onerror=function(){inflight--;qIn--;qDone++;c.qs[fi]=-1;pumpLoad();};
+  im.src=QDIR+c.sub+'f_'+pad3(fi+1)+'.webp';
+}
 function startLoad(c,fi){
   c.st[fi]=1;inflight++;
   var im=new Image();
@@ -389,19 +407,42 @@ function startLoad(c,fi){
   };
   im.src=c.dir+'f_'+pad3(fi+1)+'.webp';
 }
+var HQ_AHEAD=MOBILE?70:1e9,HQ_BEHIND=MOBILE?25:1e9;
+var qDone=0,qIn=0,Q_SLOTS=6,H_EARLY=2;
+MAXREQ=8;
+/* duas filas: a previa (640px, ~23KB/quadro) tem 4 vagas reservadas ate cobrir
+   o filme inteiro; o nitido usa o resto, sempre a partir do quadro atual */
+function pickQ(){
+  var best=-1,bd=1e9;
+  for(var g=0;g<TOT;g++){
+    var e=G[g];if(e.c.qs[e.fi])continue;
+    var d=g-curG,w=(d*scrollDir>=0)?Math.abs(d):Math.abs(d)*1.6;
+    if(w<bd){bd=w;best=g;}
+  }
+  return best;
+}
+function pickH(){
+  var best=-1,bd=1e9;
+  for(var g=0;g<TOT;g++){
+    var e=G[g];if(e.c.st[e.fi])continue;
+    var d=g-curG,ahead=d*scrollDir;
+    if(ahead>HQ_AHEAD||-ahead>HQ_BEHIND)continue;
+    var w=ahead>=0?ahead:-ahead*1.6;
+    if(w<bd){bd=w;best=g;}
+  }
+  return best;
+}
 function pumpLoad(){
   while(inflight<MAXREQ){
-    var best=-1,bd=1e9;
-    for(var g=0;g<TOT;g++){
-      var e=G[g];
-      if(e.c.st[e.fi])continue;
-      var d=g-curG;
-      var w=(d*scrollDir>=0)?Math.abs(d):Math.abs(d)*1.6;
-      if(w<bd){bd=w;best=g;}
-    }
-    if(best<0)return;
-    var e2=G[best];
-    startLoad(e2.c,e2.fi);
+    var g=-1,isQ=false,qOpen=qDone<TOT;
+    if(qIn<Q_SLOTS){g=pickQ();isQ=g>=0;}
+    /* enquanto a previa nao cobre o filme, o nitido fica com 2 vagas */
+    if(g<0&&(!qOpen||inflight-qIn<H_EARLY)){g=pickH();isQ=false;}
+    if(g<0&&qOpen&&qIn>=Q_SLOTS)return;
+    if(g<0&&qIn<MAXREQ){g=pickQ();isQ=g>=0;}
+    if(g<0)return;
+    var e=G[g];
+    if(isQ){qIn++;startQ(e.c,e.fi);}else startLoad(e.c,e.fi);
   }
 }
 
@@ -432,6 +473,10 @@ function bmPrune(){
     try{if(BM[far].close)BM[far].close();}catch(e){}
     delete BM[far];bmN--;
   }
+}
+function BM_FLUSH(){
+  for(var k in BM){try{if(BM[k]&&BM[k].close)BM[k].close();}catch(e){}}
+  BM=Object.create(null);bmN=0;lastKey='';
 }
 function bmWant(g){
   if(!hasBM||g<0||g>=TOT||BM[g]!==undefined)return;
@@ -465,8 +510,9 @@ var pctEl=document.getElementById('pctN');
 var released=false;
 function onLoadTick(){
   if(released)return;
-  var c=CH[0],got=0,need=30;
-  for(var f=0;f<need;f++)if(c.st[f]===2)got++;
+  var c=CH[0],got=0,need=40;
+  for(var f=0;f<need;f++)if(c.qs[f]===2||c.st[f]===2)got++;
+  if(c.st[0]!==2)got=Math.min(got,need-1); /* 1o quadro nitido antes de abrir */
   pctEl.textContent=Math.min(100,Math.round(got/need*100));
   if(got>=need){
     released=true;
@@ -558,51 +604,76 @@ function draw(t){
   var c=CH[ci];
   var local=(t-c.t0)/(c.t1-c.t0);
   local=Math.min(1,Math.max(0,local));
-  var fi=Math.round(local*(c.frames-1));
-  curG=c.f0+fi;
+  /* posicao fracionaria: o filme tem 10 quadros/s; entre dois quadros o
+     motor funde A e B na proporcao exata do scroll — movimento continuo
+     em vez de degraus (as emendas entre capitulos sao identicas, entao a
+     fusao atravessa capitulos sem costura) */
+  var fp=c.f0+local*(c.frames-1);
+  /* parado: desliza para o quadro inteiro mais proximo (nunca dupla exposicao) */
+  var fl=Math.floor(fp);fp=fp+((Math.round(fp)-fp)*settle);
+  if(Math.abs(fp-Math.round(fp))<0.02)fp=Math.round(fp);
+  var g0=Math.min(TOT-1,Math.floor(fp)),fr=fp-g0;
+  if(g0>=TOT-1){g0=TOT-1;fr=0;}
+  curG=Math.round(fp);
   pumpLoad();
-  bmWant(curG);
-  for(var o=1;o<=AHEAD;o++)bmWant(curG+o*scrollDir);
-  bmWant(curG-scrollDir);bmWant(curG-2*scrollDir);
-  var g=-1;
-  if(c.st[fi]===2)g=curG;
-  else{
-    for(var d=1;d<TOT;d++){
-      var a=curG-d,b=curG+d,hit=-1;
-      if(a>=0&&G[a].c.st[G[a].fi]===2)hit=a;
-      else if(b<TOT&&G[b].c.st[G[b].fi]===2)hit=b;
-      if(hit>=0){g=hit;break;}
-      if(a<0&&b>=TOT)break;
+  bmWant(g0);bmWant(g0+1);
+  for(var o=2;o<=AHEAD;o++)bmWant(g0+o*scrollDir);
+  bmWant(g0-scrollDir);
+  var A=srcAt(g0),B=fr>0.02?srcAt(g0+1):null;
+  if(!A){
+    /* sem o quadro exato (raro: previa cobre tudo cedo) -> vizinho mais proximo */
+    var hit=-1;
+    for(var d=1;d<TOT&&hit<0;d++){
+      if(g0-d>=0&&srcAt(g0-d))hit=g0-d;
+      else if(g0+d<TOT&&srcAt(g0+d))hit=g0+d;
+      if(g0-d<0&&g0+d>=TOT)break;
     }
-  }
-  if(g<0){
-    fbDist=999;
+    fbDist=hit<0?999:Math.abs(hit-g0);
     buf.classList.add('on');
-    if(lastDrawn)blitI(lastDrawn);
-    return;
+    if(hit<0){if(lastDrawn)blitI(lastDrawn,1);return;}
+    A=srcAt(hit);B=null;
+  }else{
+    fbDist=A.q?1:0;
+    buf.classList.remove('on');
   }
-  fbDist=Math.abs(g-curG);
-  bmWant(g);
-  var e=G[g];
-  var src=(BM[g]&&BM[g]!==1)?BM[g]:e.c.im[e.fi];
-  var key=g+'|'+canvas.width+'|'+canvas.height;
+  /* nao misturar nitido com previa: se um dos dois e previa, usa previa nos dois */
+  if(B&&A.q!==B.q){
+    var aq=qAt(g0),bq=qAt(g0+1);
+    if(aq&&bq){A=aq;B=bq;}else B=null;
+  }
+  var fq=B?Math.round(fr*24)/24:0;
+  var key=(A.im&&A.im.src||A.g)+'|'+(B?B.g:'-')+'|'+fq+'|'+canvas.width+'|'+canvas.height;
   if(key!==lastKey){
-    blitI(src);
-    lastKey=key;lastBlitG=g;lastDrawn=src;
+    blitI(A.im,1);
+    if(B&&fq>0)blitI(B.im,fq);
+    lastKey=key;lastBlitG=A.g;lastDrawn=A.im;
   }
-  buf.classList.toggle('on',g!==curG);
 }
-function blitI(im){
+function srcAt(g){
+  if(g<0||g>=TOT)return null;
+  var e=G[g];
+  if(e.c.st[e.fi]===2)return {im:(BM[g]&&BM[g]!==1)?BM[g]:e.c.im[e.fi],q:false,g:g};
+  return qAt(g);
+}
+function qAt(g){
+  if(g<0||g>=TOT)return null;
+  var e=G[g];
+  if(e.c.qs[e.fi]===2)return {im:e.c.qi[e.fi],q:true,g:g};
+  return null;
+}
+function blitI(im,alpha){
   var iw=im?(im.naturalWidth||im.width):0,ih=im?(im.naturalHeight||im.height):0;
   if(!iw||!ih)return;
   var cw=canvas.width,chh=canvas.height;
   var ir=iw/ih,cr=cw/chh,dw,dh;
   if(cr>ir){dw=cw;dh=cw/ir;}else{dh=chh;dw=chh*ir;}
+  ctx.globalAlpha=alpha==null?1:alpha;
   try{ctx.drawImage(im,(cw-dw)/2,(chh-dh)/2,dw,dh);}catch(e){}
+  ctx.globalAlpha=1;
 }
 
 /* ---------- loop ---------- */
-var lastTs=0,jk=0,sv=0,lastBar=-1,lastCi=-1;
+var lastTs=0,jk=0,sv=0,lastBar=-1,lastCi=-1,settle=1;
 function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs){lastTs=ts;return;}
@@ -612,13 +683,15 @@ function loop(ts){
   prog+=(target-prog)*k;
   if(Math.abs(target-prog)<0.0001)prog=target;
   var t=prog;
+  var mv=Math.abs(target-prog)>0.00004;
+  settle=mv?Math.max(0,settle-dt/60):Math.min(1,settle+dt/200);
 
   draw(t);
   var moving=Math.abs(target-prog)>0.0008;
   if(moving){
     if(dt>42)jk++;else if(jk>0)jk-=0.05;
     if(fbDist>4&&fbDist<900)sv+=dt;else sv=Math.max(0,sv-2*dt);
-    if(TIER==='f2k/'&&(jk>=9||sv>=900))tierFallback();
+    if(TIER==='f2k/'&&(jk>=9||sv>=1500))tierFallback();
   }
   var bw=Math.round(t*1000);
   if(bw!==lastBar){lastBar=bw;bar.style.width=(bw/10)+'%';}
