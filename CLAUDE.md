@@ -6,7 +6,7 @@ Tours imobiliários em que o scroll controla a câmera: um plano-sequência da r
 
 | agente | faz | gasta crédito? |
 |---|---|---|
-| **diretor** | lê plantas, renders e book; escreve `briefing.md` e `roteiro.md` (filme + estrutura do site) | não |
+| **diretor** | lê plantas, renders e book; escreve `briefing.md`, `roteiro.md`/`.json` e entrega o **storyboard.html** para aprovação | não |
 | **checador** | levanta e audita os fatos (`fatos.md`): tipologias, metragens, lazer, autoria, avisos legais | não |
 | **produtor-video** | keyframes, rascunhos, finais e upscales no Higgsfield | **sim** |
 | **editor-quadros** | extrai os 4 tiers de quadros e confere as emendas | não |
@@ -34,7 +34,7 @@ insumos ─▶ checador (fatos) ─▶ diretor (briefing + roteiro + orçamento)
 ```
 
 **Portões (◆) — só o Moisés libera:**
-- **G1** roteiro e total de créditos estimado.
+- **G1** o **storyboard** (`projetos/<slug>/storyboard.html`): câmera, cards, emendas e total de créditos estimado.
 - **G2** keyframes (antes de animar qualquer coisa).
 - **G3** cada rascunho de vídeo, antes do final pago.
 - **G4** o push (o ambiente remoto não tem permissão; ele roda no terminal dele).
@@ -48,11 +48,12 @@ projetos/<slug>/
   insumos/        plantas, renders, book (não versionar arquivos > 20 MB)
   briefing.md     diretor
   fatos.md        checador
-  roteiro.md      diretor — contrato entre todos os agentes
+  roteiro.md      diretor — contrato entre todos os agentes (+ roteiro.json)
+  storyboard.html diretor — visor do filme para aprovação (ferramentas/storyboard.py)
   producao.md     produtor-video — log de jobs e créditos
   qa/             relatórios de tester, validador-design e checador
 site/             o site publicado (index.html, apartamento.html, config.js, f/ f2k/ fm/ fq/, img/)
-ferramentas/      bench.py (tester), emendas.py e extrair_quadros.sh (editor)
+ferramentas/      storyboard.py (diretor), bench.py (tester), emendas.py e extrair_quadros.sh (editor)
 docs/             lições de pipeline
 ```
 
